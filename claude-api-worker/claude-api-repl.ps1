@@ -117,11 +117,19 @@ function Format-ToolUse($t) {
     'Edit'      { $i.file_path }
     'Glob'      { $i.pattern }
     'Grep'      { "$($i.pattern)" + $(if ($i.path) { "  ($($i.path))" }) }
-    'Bash'      { $i.command }
-    'WebFetch'  { $i.url }
-    'WebSearch' { $i.query }
-    'Task'      { $i.description }
-    default     { ($i | ConvertTo-Json -Compress -Depth 3) }
+    'Bash'       { $i.command }
+    'PowerShell' { $i.command }
+    'WebFetch'   { $i.url }
+    'WebSearch'  { $i.query }
+    'Task'       { $i.description }
+    'Agent'      { $i.description }
+    'Skill'      { $i.skill }
+    default {
+      # 主な項目を1つ選んで出す。該当が無いときだけ JSON にする
+      $keys = 'command', 'file_path', 'path', 'pattern', 'url', 'query', 'skill', 'description', 'prompt'
+      $k = $keys | Where-Object { $i.PSObject.Properties.Name -contains $_ -and $i.$_ } | Select-Object -First 1
+      if ($k) { $i.$k } else { ($i | ConvertTo-Json -Compress -Depth 3) }
+    }
   }
   $detail = "$detail" -replace "`r?`n", ' '
   if ($detail.Length -gt 120) { $detail = $detail.Substring(0, 117) + '...' }
