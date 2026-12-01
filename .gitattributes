@@ -12,6 +12,8 @@
 
 # PowerShell は Windows 側で実行するため CRLF を維持する
 *.ps1  text eol=crlf
+# cmd のバッチは LF だと誤動作することがあるため CRLF にする
+*.cmd  text eol=crlf
 
 # バイナリ（差分・改行変換の対象外）
 *.png  binary

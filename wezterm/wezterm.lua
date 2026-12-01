@@ -84,8 +84,8 @@ if is_windows then
     { id = 'claude',     label = 'Claude Code',       cmd = 'cd C:\\claude; $env:CLAUDE_CONFIG_DIR = "$HOME\\.claude-personal"; claude' },
     { id = 'claude-work', label = 'Claude Code (会社)', cmd = 'cd C:\\claude; $env:CLAUDE_CONFIG_DIR = "$HOME\\.claude"; claude' },
     -- Max 月次APIクレジットで claude -p を1回ずつ実行する入力ループ（対話型Claude Codeではない。クレジット対象外になるため）。
-    -- キーは Doppler loop-reception/prd、設定は ~/.claude-api。詳細は C:\claude\tools\claude-api-worker\README.md。2026-12-01 追加・Windows のみ
-    { id = 'claude-api', label = 'claude -p (APIクレジット)', cmd = 'cd C:\\claude; pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\\claude\\tools\\claude-api-worker\\claude-api-repl.ps1"' },
+    -- キーは Doppler loop-reception/prd、設定は ~/.claude-api。詳細は dotfiles/claude-api-worker/README.md。2026-12-01 追加・Windows のみ
+    { id = 'claude-api', label = 'claude -p (APIクレジット)', cmd = 'cd C:\\claude; pwsh -NoProfile -ExecutionPolicy Bypass -File "$HOME\\dotfiles\\claude-api-worker\\claude-api-repl.ps1"' },
     -- Codexはデスクトップ既定(~/.codex)と分離し、起動前にメールアドレスまで検証する。
     -- 会社=~/.codex-work / 個人=~/.codex-personal。誤アカウントではCodexを起動しない。
     { id = 'codex',      label = 'Codex CLI (会社 / Auto)', cmd = 'cd C:\\claude; & "$HOME\\dotfiles\\wezterm\\codex-account.ps1" -Account work --approve-for-me' },

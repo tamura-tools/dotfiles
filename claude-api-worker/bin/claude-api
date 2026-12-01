@@ -1,0 +1,4 @@
+#!/bin/sh
+# bash（Git Bash）用の起動口。実体は claude-api.cmd と同じ claude-api.ps1（Max月次APIクレジットで claude -p を実行）。
+# ~/.local/bin/claude-api からシンボリックリンクで参照される。
+exec pwsh -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$HOME/dotfiles/claude-api-worker/claude-api.ps1")" "$@"

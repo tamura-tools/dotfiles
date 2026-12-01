@@ -1,0 +1,64 @@
+# claude-api-worker
+
+Claude Maxプランに付く月次APIクレジットを、`claude -p` のワーカー実行で使うためのラッパー。
+APIキーの値はこのフォルダにもGitにも置かない。
+
+## 仕組み
+
+- Windows専用（pwsh と Doppler CLI が前提）。
+- 起動口は `claude-api`。PowerShell・cmdからは `~/.local/bin/claude-api.cmd`、bash（Git Bash）からは同じフォルダの拡張子なしの `claude-api` が呼ばれる。どちらも、このフォルダの `claude-api.ps1` を呼ぶだけの短いファイルで、元は `bin/` にある。WezTermの既定のシェル（powershell.exe）、pwsh、Git Bashから呼べることを確認済み（2026-12-01）。
+- 設定フォルダは `~/.claude-api`（`CLAUDE_CONFIG_DIR`）。サブスク用の `.claude` / `.claude-personal` / `.claude-work*` は使わない。
+- APIキーは Doppler の `loop-reception` / `prd` / `ANTHROPIC_API_KEY` から `doppler run --only-secrets` で取り出し、claude の子プロセスにだけ渡す。同じconfigの他のシークレットは渡さない。シェル全体の環境変数には入らない。
+- キーは、Maxの月次クレジットが付与されるOrganizationの、ワーカー用workspaceで発行したもの（月次のspend limitは$90）。ダッシュボード用のキーとは分けている。
+- 起動前に、サブスク側の認証（`CLAUDE_CODE_OAUTH_TOKEN` など）と、呼び出し元のClaude Codeセッションから引き継いだ環境変数を外す。
+- 常に `-p` で実行する。対話モードはクレジットの対象外なので、このラッパーでは起動しない。
+
+## 導入（新しいWindows端末）
+
+`~/.local/bin` はPATHに入っている前提。シンボリックリンクは管理者権限が要るため、起動口はコピーで置く。
+`bin/` の起動口を変えたときは、同じコピーをやり直す。
+
+```powershell
+Copy-Item "$HOME\dotfiles\claude-api-worker\bin\claude-api*" "$HOME\.local\bin\"
+claude-api --auth-status   # authMethod が api_key になっていれば導入完了
+```
+
+## 呼び出し方
+
+```powershell
+# 既定（Sonnet）で実行する
+claude-api "README.md を3行で要約して"
+
+# 長いプロンプトや記号を含むプロンプトは標準入力で渡す（cmd経由の引用崩れを避ける）
+Get-Content task.md -Raw | claude-api
+
+# モデルを上書きする（引数が優先。次に環境変数）
+claude-api --model opus "..."
+$env:CLAUDE_API_WORKER_MODEL = 'haiku'; claude-api "..."
+
+# claude -p のオプションはそのまま渡せる
+claude-api --output-format json --max-budget-usd 0.50 "..."
+
+# この経路の認証状態だけを確認する
+claude-api --auth-status
+```
+
+Herdr / WezTerm のワーカー枠では、ペインで `claude-api ...` を実行する。
+
+### WezTerm の F9 メニュー（Windows）
+
+F9 →「claude -p (APIクレジット)」で、選択中のエリアに入力ループ（`claude-api-repl.ps1`）が起動する。作業フォルダは `C:\claude`。
+
+- 依頼文を入力し、空行で送信する（複数行可）。1回ごとに `claude -p` を実行し、結果とその回の費用を表示する
+- `/model <名前>` でモデルを切り替える（既定は sonnet）
+- `/cont` で、直前の会話の続きとして送るか（`claude -p --continue`）を切り替える
+- `/exit` で終了する。この画面での合計費用を表示する
+
+対話型の Claude Code を API キーで起動する項目は作らない。クレジットの対象外になるため。
+IDE拡張・デスクトップアプリ・GitHub Action からは呼ばない。これらの経路では、`-p` を付けてもClaude Codeの利用として扱われるため。
+
+## 注意
+
+- クレジットを使い切ると、`Credit balance too low` で止まる。そのOrganizationには購入済みクレジットを入れず、自動チャージも有効にしない。こうしておけば追加の課金は起きない。
+- APIキーを差し替えるときは、Dopplerの値だけを更新する。ラッパーを変更する必要はない。
+- 毎月のクレジットは請求サイクルごとに失効し、翌月へ繰り越せない。
