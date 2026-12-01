@@ -4,7 +4,9 @@
 #
 # 入力方法:
 #   依頼文を入力し、空行で送信する（複数行可）
-#   /model <名前>  モデルを切り替える（sonnet / opus / haiku など）
+#   起動時に番号でモデルを選ぶ（Enterだけなら既定の sonnet）
+#   /model         モデルの選択画面をもう一度出す
+#   /model <名前>  モデルを名前で切り替える（sonnet / opus / haiku、またはモデルIDそのもの）
 #   /cont          直前の会話の続きとして送るか切り替える（claude -p --continue）
 #   /exit          終了する
 
@@ -20,9 +22,34 @@ $Total    = 0.0
 function Show-Header {
   Write-Host ''
   Write-Host "== claude -p（APIクレジット） model=$Model 続き=$(if ($Continue) {'オン'} else {'オフ'}) 作業フォルダ=$((Get-Location).Path)" -ForegroundColor Cyan
-  Write-Host '   依頼文を入力して空行で送信。/model <名前>  /cont  /exit' -ForegroundColor DarkGray
+  Write-Host '   依頼文を入力して空行で送信。/model  /cont  /exit' -ForegroundColor DarkGray
 }
 
+# 番号でモデルを選ぶ。Enterだけなら今のモデルのまま。名前を直接入力してもよい
+$ModelChoices = @(
+  @{ Key = '1'; Name = 'sonnet'; Note = '既定。普段の作業向き' },
+  @{ Key = '2'; Name = 'opus';   Note = '難しい設計・レビュー向き。費用は高め' },
+  @{ Key = '3'; Name = 'haiku';  Note = '短い整形・分類向き。費用は安い' }
+)
+function Select-Model {
+  Write-Host ''
+  Write-Host 'モデルを選んでください（Enterだけなら ' -NoNewline -ForegroundColor Cyan
+  Write-Host $script:Model -NoNewline -ForegroundColor Cyan
+  Write-Host ' のまま）' -ForegroundColor Cyan
+  foreach ($c in $ModelChoices) {
+    $mark = if ($c.Name -eq $script:Model) { '*' } else { ' ' }
+    Write-Host ("  {0}{1}) {2,-7} {3}" -f $mark, $c.Key, $c.Name, $c.Note)
+  }
+  Write-Host '番号または名前: ' -NoNewline -ForegroundColor Green
+  $in = [Console]::ReadLine()
+  if ($null -eq $in) { return }
+  $in = $in.Trim()
+  if ($in -eq '') { return }
+  $hit = $ModelChoices | Where-Object { $_.Key -eq $in -or $_.Name -eq $in }
+  $script:Model = if ($hit) { $hit.Name } else { $in }
+}
+
+Select-Model
 Show-Header
 while ($true) {
   Write-Host ''
@@ -41,8 +68,9 @@ while ($true) {
   switch -Regex ($text) {
     '^/exit$'          { Write-Host ("合計費用（この画面）: $" + [math]::Round($Total, 4)) -ForegroundColor DarkGray; exit 0 }
     '^/cont$'          { $Continue = -not $Continue; Show-Header; continue }
+    '^/model$'         { Select-Model; Show-Header; continue }
     '^/model\s+(\S+)$' { $Model = $Matches[1]; Show-Header; continue }
-    '^/'               { Write-Host '不明なコマンドです。/model <名前>  /cont  /exit' -ForegroundColor Yellow; continue }
+    '^/'               { Write-Host '不明なコマンドです。/model  /cont  /exit' -ForegroundColor Yellow; continue }
   }
   if ($text -match '^/') { continue }
 

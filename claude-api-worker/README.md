@@ -50,7 +50,8 @@ Herdr / WezTerm のワーカー枠では、ペインで `claude-api ...` を実�
 F9 →「claude -p (APIクレジット)」で、選択中のエリアに入力ループ（`claude-api-repl.ps1`）が起動する。作業フォルダは `C:\claude`。
 
 - 依頼文を入力し、空行で送信する（複数行可）。1回ごとに `claude -p` を実行し、結果とその回の費用を表示する
-- `/model <名前>` でモデルを切り替える（既定は sonnet）
+- 起動時に番号でモデルを選ぶ（1=sonnet、2=opus、3=haiku。Enterだけなら sonnet）
+- `/model` で選択画面をもう一度出す。`/model opus` のように名前やモデルIDを直接指定してもよい
 - `/cont` で、直前の会話の続きとして送るか（`claude -p --continue`）を切り替える
 - `/exit` で終了する。この画面での合計費用を表示する
 
