@@ -49,7 +49,7 @@ Herdr / WezTerm のワーカー枠では、ペインで `claude-api ...` を実�
 
 F9 →「claude -p (APIクレジット)」で、選択中のエリアに入力ループ（`claude-api-repl.ps1`）が起動する。作業フォルダは `C:\claude`。
 
-- 起動時に番号でモデルを選ぶ（1=sonnet、2=opus、3=haiku。Enterだけなら sonnet）
+- 起動時に番号でモデルを選ぶ（1=sonnet、2=opus、3=haiku、4=fable（Fable 5.2、`claude-fable-5-2`。料金はSonnetの4倍）。Enterだけなら sonnet）
 - Enter で送信、Shift+Enter または Alt+Enter で改行。複数行の貼り付けは Ctrl+V。↑ / ↓ で過去の入力を呼び出す（履歴は `~/.claude-api/repl-history.txt`）
 - 返答は書いている途中から順に表示する。ファイルを読む・検索するなどの作業は「⎿ Read: ファイル名」のように1行で出す。最後にその回の費用と画面の合計を出す
 - 既定で前のやり取りを引き継ぐ（この画面のセッションIDを `--resume` で渡すので、別のペインの会話とは混ざらない）。`/new` で新しい会話を始める

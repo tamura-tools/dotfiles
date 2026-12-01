@@ -88,21 +88,23 @@ function Show-Header {
 $ModelChoices = @(
   @{ Key = '1'; Name = 'sonnet'; Note = '既定。普段の作業向き' },
   @{ Key = '2'; Name = 'opus';   Note = '難しい設計・レビュー向き。費用は高め' },
-  @{ Key = '3'; Name = 'haiku';  Note = '短い整形・分類向き。費用は安い' }
+  @{ Key = '3'; Name = 'haiku';  Note = '短い整形・分類向き。費用は安い' },
+  @{ Key = '4'; Name = 'claude-fable-5-2'; Label = 'fable'; Note = 'Fable 5.2。高度な推論・長い作業向き。費用はSonnetの4倍' }
 )
 function Select-Model {
   Write-Host ''
   Write-Host "モデルを選んでください（Enterだけなら $($script:Model) のまま）" -ForegroundColor Cyan
   foreach ($c in $ModelChoices) {
     $mark = if ($c.Name -eq $script:Model) { '*' } else { ' ' }
-    Write-Host ("  {0}{1}) {2,-7} {3}" -f $mark, $c.Key, $c.Name, $c.Note)
+    $label = if ($c.Label) { $c.Label } else { $c.Name }
+    Write-Host ("  {0}{1}) {2,-7} {3}" -f $mark, $c.Key, $label, $c.Note)
   }
   Write-Host '番号または名前: ' -NoNewline -ForegroundColor Green
   $in = [Console]::ReadLine()
   if ($null -eq $in) { return }
   $in = $in.Trim()
   if ($in -eq '') { return }
-  $hit = $ModelChoices | Where-Object { $_.Key -eq $in -or $_.Name -eq $in }
+  $hit = $ModelChoices | Where-Object { $_.Key -eq $in -or $_.Name -eq $in -or $_.Label -eq $in }
   $script:Model = if ($hit) { $hit.Name } else { $in }
 }
 
@@ -183,7 +185,12 @@ while ($true) {
   if ($text -eq '/exit') { break }
   if ($text -eq '/new')  { $SessionId = $null; Show-Header; continue }
   if ($text -eq '/model') { Select-Model; Show-Header; continue }
-  if ($text -match '^/model\s+(\S+)$') { $Model = $Matches[1]; Show-Header; continue }
+  if ($text -match '^/model\s+(\S+)$') {
+    $name = $Matches[1]
+    $hit = $ModelChoices | Where-Object { $_.Key -eq $name -or $_.Name -eq $name -or $_.Label -eq $name }
+    $Model = if ($hit) { $hit.Name } else { $name }
+    Show-Header; continue
+  }
   if ($text -match '^/') { Write-Host '不明なコマンドです。/new  /model  /exit' -ForegroundColor Yellow; continue }
 
   Invoke-Claude $text
