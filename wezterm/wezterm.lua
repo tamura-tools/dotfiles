@@ -1109,4 +1109,22 @@ wezterm.on('window-config-reloaded', function(window)
   end
 end)
 
+
+-- Hermes（~/claude/hermes の自作エージェント）: 新しいウィンドウ（タブではない）で開き、依頼を1件ずつ受ける形で起動する。
+-- 2026-12-17 田村さん決定: Windows は F10、Mac は F10 と Cmd+Shift+0。F9 のメニューはそのまま。
+-- 終わったあともウィンドウを残す（起動できなかったときのエラーを読めるようにするため）。
+-- キーは hl.ps1 / hl.sh が Doppler から受け取る（このファイルには書かない）。
+local hermes_dir = is_windows and 'C:\\claude\\hermes' or (wezterm.home_dir .. '/claude/hermes')
+local hermes_action = wezterm.action.SpawnCommandInNewWindow {
+  args = is_windows
+    and { 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', hermes_dir .. '\\hl.ps1' }
+    or { '/bin/bash', '-lc', mac_path_prefix .. '"' .. hermes_dir .. '/hl.sh"; exec "$SHELL" -l' },
+  cwd = hermes_dir,
+}
+config.keys = config.keys or {}
+table.insert(config.keys, { key = 'F10', mods = 'NONE', action = hermes_action })
+if not is_windows then
+  table.insert(config.keys, { key = '0', mods = 'CMD|SHIFT', action = hermes_action })
+end
+
 return config
