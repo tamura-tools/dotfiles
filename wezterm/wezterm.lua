@@ -104,6 +104,8 @@ if is_windows then
     { id = 'yazi',       label = 'yazi',              cmd = 'yazi' },
     { id = 'dashboard',  label = 'Todoist',            cmd = '& $HOME\\dotfiles\\wezterm\\todoist.ps1' },
     { id = 'calendar',   label = '📅 カレンダー',        cmd = '& $HOME\\dotfiles\\wezterm\\calendar.ps1' },
+    -- 自作 Hermes（C:\claude\hermes）。ほかの項目と違い、F9 で選んでも選択中のエリアではなく新しいウィンドウで開く（F10 と同じ起動）。2026-12-18 追加
+    { id = 'hermes-hl', label = 'Hermes',             cmd = '' },
     { id = 'shell',      label = 'PowerShell',        cmd = '' },
   }
 else
@@ -123,6 +125,8 @@ else
     { id = 'yazi',       label = 'yazi',              cmd = 'yazi' },
     { id = 'dashboard',  label = 'Todoist',            cmd = 'bash ~/dotfiles/wezterm/todoist.sh' },
     { id = 'calendar',   label = '📅 カレンダー',        cmd = 'bash ~/dotfiles/wezterm/calendar.sh' },
+    -- 自作 Hermes（~/claude/hermes）。ほかの項目と違い、F9 で選んでも選択中のエリアではなく新しいウィンドウで開く（F10 / Cmd+Shift+0 と同じ起動）。2026-12-18 追加
+    { id = 'hermes-hl', label = 'Hermes',             cmd = '' },
     { id = 'shell',      label = 'Shell',             cmd = '' },
   }
 end
@@ -813,12 +817,19 @@ local brightness_choices = {
 }
 
 -- ランチャー（F9 / Cmd+Shift+9）共通アクション
+-- hermes_action（下で定義）を F9 の Hermes 項目から使うため、ここで先に名前だけ用意する。
+local hermes_action
 -- 選択中のエリアのプロセスを終了し、同じ場所で選んだアプリを起動する。
 local launcher_action = act.InputSelector {
   title = '  Launch App (選択中のエリア)',
   choices = launcher_choices,
   action = wezterm.action_callback(function(window, pane, id, label)
     if not id then return end
+    -- 自作 Hermes は選択中のエリアを止めずに、新しいウィンドウで開く
+    if id == 'hermes-hl' then
+      window:perform_action(hermes_action, pane)
+      return
+    end
     pane:send_text('\x03\x03\r')
     local cmd = launcher_cmds[id]
     if cmd and cmd ~= '' then
@@ -1112,10 +1123,11 @@ end)
 
 -- Hermes（~/claude/hermes の自作エージェント）: 新しいウィンドウ（タブではない）で開き、依頼を1件ずつ受ける形で起動する。
 -- 2026-12-17 田村さん決定: Windows は F10、Mac は F10 と Cmd+Shift+0。F9 のメニューはそのまま。
+-- 2026-12-18 田村さん依頼: F9 メニューにも Hermes を追加（選ぶと F10 と同じく新しいウィンドウで開く）。
 -- 終わったあともウィンドウを残す（起動できなかったときのエラーを読めるようにするため）。
 -- キーは hl.ps1 / hl.sh が Doppler から受け取る（このファイルには書かない）。
 local hermes_dir = is_windows and 'C:\\claude\\hermes' or (wezterm.home_dir .. '/claude/hermes')
-local hermes_action = wezterm.action.SpawnCommandInNewWindow {
+hermes_action = wezterm.action.SpawnCommandInNewWindow {
   args = is_windows
     and { 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', hermes_dir .. '\\hl.ps1' }
     or { '/bin/bash', '-lc', mac_path_prefix .. '"' .. hermes_dir .. '/hl.sh"; exec "$SHELL" -l' },
