@@ -19,14 +19,27 @@ $herdrExe = Join-Path $env:LOCALAPPDATA 'Programs\Herdr\bin\herdr.exe'
 $codexAccountScript = Join-Path $env:USERPROFILE 'dotfiles\wezterm\codex-account.ps1'
 $workRoot = 'C:\claude'
 
-# ===== 構成（2026-11-17 再編）=====
-# 起動時に作るワークスペースは「デフォルト」1つ、4面だけ。
-#   ┌──────────────────────────────┬──────────────────────────┐
-#   │ Commander（会社Claude・メイン）│ Codex Work - Main（会社） │
-#   ├──────────────────────────────┼──────────────────────────┤
-#   │ Claude Work - Extra（会社2本目）│ Utility（個人Claude）     │
-#   └──────────────────────────────┴──────────────────────────┘
-#   左下の「Claude Work - Extra」は、Pigeon（pigeon-loop）を都度呼び出すときにも使う。専用の窓口は常駐させない。
+# ===== 構成（2026-12-02 再編）=====
+# 1枚目のワークスペース「デフォルト」は4面。
+#   ┌──────────────────────────────┬──────────────────────────────┐
+#   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
+#   ├──────────────────────────────┼──────────────────────────────┤
+#   │ Antigravity（手動起動）         │ Personal - Flex（個人の差し替え枠）│
+#   └──────────────────────────────┴──────────────────────────────┘
+#   - 左下 Antigravity: ペインを用意するだけで agy は自動起動しない。
+#     対話で使うときは洸さんがこのペインで F9 →「Antigravity CLI」を選ぶか、agy を手で打つ
+#     （他AIやスクリプトから未改造の公式 agy -p 等を呼ぶ条件は C:\claude\AGENTS.md 参照。2026-12-08 規約改定反映）。
+#   - 右下 Personal - Flex: 既定は個人Claude Code。F9 で Grok Build / Codex CLI (個人) /
+#     Claude Code に差し替えて使う。何か動いていればブートストラップは触らない。
+#   - 2026-12-02 まで左下にあった「Claude Work - Extra」（会社Claude 2本目）は外した。
+#     Pigeon / Gorilla は特定のペインに依存しないので、どのペインからでも呼べる。
+# 2026-12-02 追加: 2枚目のワークスペース「Remote」（左右2面）。Remote Control の待受専用。
+#   ┌───────────────────────┬──────────────────────────┐
+#   │ RC - Claude Work（会社）│ RC - Claude Personal（個人）│
+#   └───────────────────────┴──────────────────────────┘
+#   各ペインで claude --remote-control（対話セッション＋Remote Control）を起動する。
+#   会話はペインに表示され、手元とスマホ / claude.ai/code の両方から続けられる（1ペイン = 1会話）。
+#   アカウント（CLAUDE_CONFIG_DIR）が違うのでペインは2つ必要。
 # 2026-11-17 に外したもの（必要になったら dotfiles の git 履歴から戻す）:
 #   - Extra（Grok / Antigravity CLI / Codex Work - Extra）と 🛠 Work … 使うときだけ F9 ランチャーから起動する
 #   - Sol（個人Codex）… 常駐をやめた。F9 の「Codex CLI (個人)」から起動する
@@ -38,7 +51,8 @@ $workRoot = 'C:\claude'
 #   （4面の中身は自宅用で異なる: おうち / Sol / T-SSS / Codex Work - Main）。
 # herdr には並べ替えコマンドが無く、番号は作成順で決まる。
 $workspacePlan = @(
-    'デフォルト'
+    'デフォルト',
+    'Remote'
 )
 $legacyWorkspaceLabels = @{
     'デフォルト' = 'CONTROL / ENTRY'
@@ -129,7 +143,9 @@ function Resolve-Workspaces {
             continue
         }
 
-        $candidate = $existing | Select-Object -Skip $i -First 1
+        # 位置での採用は先頭（デフォルト）だけ。2枚目以降で既存の別用途ワークスペースを
+        # 転用しないよう、Remote 等は見つからなければ新規作成する（2026-12-02）。
+        $candidate = if ($i -eq 0) { $existing | Select-Object -Skip $i -First 1 } else { $null }
         if ($candidate -and ($workspacePlan -notcontains $candidate.label) -and ($retiredWorkspaceLabels -notcontains $candidate.label)) {
             Write-Host "Renaming workspace: $($candidate.label) -> $label" -ForegroundColor Cyan
             & $herdrExe workspace rename $candidate.workspace_id $label | Out-Null
@@ -157,14 +173,17 @@ function Resolve-Workspaces {
 
 # ---------- ペイン ----------
 
-# pane_id は "w1:p3" 形式。番号は作成順に採番されるため、番号順に並べると
-# 左上 → 右上 → 左下 → 右下 になる（下の Initialize-PaneGrid の分割順に対応）。
+# ペインを画面上の位置で 上 → 下、左 → 右 の順（左上 → 右上 → 左下 → 右下）に並べて返す。
+# 2026-12-02: 以前は pane_id の番号順で並べていたが、ペインを閉じて開き直すと番号と位置が
+# ずれる（番号も p9 の次が pA になり [int] 変換で落ちた）。herdr pane layout の座標を使う。
 function Get-SortedPaneIds {
     param([string]$WorkspaceId)
 
     $response = Get-HerdrJson @('pane', 'list', '--workspace', $WorkspaceId)
-    return @(@($response.result.panes) |
-        Sort-Object { [int](($_.pane_id -split ':p')[1]) } |
+    $first = @($response.result.panes)[0].pane_id
+    $layout = Get-HerdrJson @('pane', 'layout', '--pane', $first)
+    return @(@($layout.result.layout.panes) |
+        Sort-Object { [int]$_.rect.y }, { [int]$_.rect.x } |
         ForEach-Object pane_id)
 }
 
@@ -186,13 +205,16 @@ function Initialize-PaneGrid {
     )
 
     $ids = @(Get-SortedPaneIds $WorkspaceId)
+    # 2面は左右に並べる（Remote 用。2026-12-02）
+    if ($ids.Count -eq 1 -and $Want -eq 2) {
+        Split-HerdrPane $ids[0] 'right' | Out-Null
+    }
     if ($ids.Count -eq 1 -and $Want -eq 4) {
         $topLeft = $ids[0]
         $topRight = Split-HerdrPane $topLeft 'right'
         Split-HerdrPane $topLeft 'down' | Out-Null
         Split-HerdrPane $topRight 'down' | Out-Null
     }
-
     # 不足分は最後のペインを下に割って埋める
     while ((Get-SortedPaneIds $WorkspaceId).Count -lt $Want) {
         $last = @(Get-SortedPaneIds $WorkspaceId)[-1]
@@ -200,7 +222,7 @@ function Initialize-PaneGrid {
     }
 }
 
-# ラベルを pane_id 昇順で割り当てる。以降のエージェント起動は並び順ではなく
+# ラベルを画面上の位置順（左上 → 右上 → 左下 → 右下）で割り当てる。以降のエージェント起動は並び順ではなく
 # ラベルで引く（herdr pane list の返却順は作成順ではない。2026-08-30 の学び）。
 function Set-PaneLabels {
     param(
@@ -310,25 +332,39 @@ Initialize-PaneGrid $control 4
 Set-PaneLabels $control @(
     'Commander - Claude Work / Opus 5',
     'Codex Work - Main',
-    'Claude Work - Extra',
-    'Utility - Claude Personal'
+    'Antigravity (manual)',
+    'Personal - Flex'
 )
 
 $liveAgentPaneIds = Get-LiveAgentPaneIds
 $userRoot = $env:USERPROFILE
 
 $claudeWork = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Item Env:AGMSG_AGENT commander; Set-Location C:\claude; claude --model opus --name commander"
-# 会社Claude の2本目（旧 Extra ワークスペースの同名ペインと同じ起動コマンド）。Pigeon を呼ぶときもここを使う。
-$claudeWorkExtra = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Item Env:AGMSG_AGENT claude-extra; Set-Location C:\claude; claude --name claude-extra"
+# 右下 Personal - Flex の既定。Grok / 個人Codex へは F9 で差し替える。
 $claudePersonal = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude-personal; Set-Item Env:AGMSG_AGENT utility; Set-Location C:\claude; claude --name utility"
 # Codex 会社（~/.codex-work）。自動承認フラグ（--approve-for-me）は付けない（常駐枠のため）。
 $codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work"
 
-# 4面とも会話用ペイン。何か動いていれば照合せず「使用中」として触らない（-Interactive）。
+# 会話用ペイン。何か動いていれば照合せず「使用中」として触らない（-Interactive）。
+# 左下 Antigravity (manual) には何も起動しない（agy はスクリプトから起動しない。AGENTS.md）。
 Start-AgentIfMissing (Get-PaneByLabel $control 'Commander - Claude Work / Opus 5') $claudeWork 'Commander' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Codex Work - Main') $codexWorkMain 'Codex Work - Main' $liveAgentPaneIds -Interactive
-Start-AgentIfMissing (Get-PaneByLabel $control 'Claude Work - Extra') $claudeWorkExtra 'Claude Work - Extra' $liveAgentPaneIds -Interactive
-Start-AgentIfMissing (Get-PaneByLabel $control 'Utility - Claude Personal') $claudePersonal 'Utility' $liveAgentPaneIds -Interactive
+Start-AgentIfMissing (Get-PaneByLabel $control 'Personal - Flex') $claudePersonal 'Personal - Flex' $liveAgentPaneIds -Interactive
+
+# Remote: 左 = 会社 / 右 = 個人 の Remote Control 待受。AGMSG_AGENT は付けない（エージェント間連絡の宛先にしない）。
+$remote = $workspaces['Remote']
+Initialize-PaneGrid $remote 2
+Set-PaneLabels $remote @(
+    'RC - Claude Work',
+    'RC - Claude Personal'
+)
+# 2026-12-02: 待受モード（claude remote-control）から、対話セッション＋Remote Control（--remote-control）へ変更。
+# ペインに会話がそのまま表示され、手元とスマホの両方から同じ会話を続けられる。
+# スマホから新しいセッションを増やすことはできない（1ペイン = 1会話）。
+$rcWork = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Location C:\claude; claude --remote-control rc-work"
+$rcPersonal = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude-personal; Set-Location C:\claude; claude --remote-control rc-personal"
+Start-AgentIfMissing (Get-PaneByLabel $remote 'RC - Claude Work') $rcWork 'RC - Claude Work' $liveAgentPaneIds -Interactive
+Start-AgentIfMissing (Get-PaneByLabel $remote 'RC - Claude Personal') $rcPersonal 'RC - Claude Personal' $liveAgentPaneIds -Interactive
 
 & $herdrExe workspace focus $control | Out-Null
 

@@ -50,13 +50,12 @@ local mac_path_prefix =
 
 -- ローカルLLM(LM Studio)の起動コマンド生成。lms は %USERPROFILE%\.lmstudio\bin にあり、
 -- PATHが古いセッションでも動くよう明示追加する。model は `lms ls --json` の modelKey。
--- ※ 2026-09-24: ローカルLLMは再構築予定のため F9 から外した（下の archived_launcher_apps を参照）。
---    再構築時の土台として関数は残している。
+-- 現行モデルのチャットと、退避リストの旧モデルで共用する。
 local function lms_chat(model)
   return '$env:PATH = "$HOME\\.lmstudio\\bin;$env:PATH"; lms chat ' .. model
 end
 
--- ローカルLLMをエージェントとして使う（opencode + LM Studio のOpenAI互換サーバー）。
+-- 退避リストの旧モデル用。現行モデルの読み込み条件は LM Studio のモデル別設定で管理する。
 -- lms chat はファイル読み書きツールを持たないので、ファイルを触らせたいときはこちらを使う。
 -- プロバイダ定義は ~/.config/opencode/opencode.json の provider.lmstudio 側にある。
 -- ★ ここにモデルを追加したら opencode.json の provider.lmstudio.models にも同じ modelKey を
@@ -97,15 +96,19 @@ if is_windows then
     --   Codex のような個人/会社の同時併用はできないため、エントリは会社用の1本だけにする。
     { id = 'antigravity', label = 'Antigravity CLI (会社 / Auto)', cmd = '$env:PATH = "$env:LOCALAPPDATA\\agy\\bin;$env:PATH"; cd C:\\claude; agy --mode accept-edits --dangerously-skip-permissions' },
     { id = 'grok',       label = 'Grok Build',         cmd = 'cd C:\\claude; grok' },
+    -- Cursor Agent（%LOCALAPPDATA%\cursor-agent）。PATHが古いセッションでも動くよう明示追加。2026-12-03 追加・Windows のみ
+    { id = 'cursor-agent', label = 'Cursor Agent', cmd = '$env:PATH = "$env:LOCALAPPDATA\\cursor-agent;$env:PATH"; cd C:\\claude; cursor-agent' },
     -- OpenRouter（会社キー）。キーは Doppler openrouter/prd から注入し、opencode の auth.json には保存しない。
     -- モデルは起動後に /models で選ぶ（無料枠の DeepSeek / Kimi 等）。2026-10-29 追加・Windows のみ
     { id = 'opencode-openrouter', label = 'OpenCode (OpenRouter)', cmd = 'cd C:\\claude; doppler run -p openrouter -c prd -- opencode' },
+    { id = 'opencode-local', label = 'OpenCode (Gemma 4 12B・ローカル)', cmd = '$env:PATH = "$HOME\\.lmstudio\\bin;$env:PATH"; lms server start --bind 127.0.0.1 --port 1234; if ($LASTEXITCODE -eq 0) { cd C:\\claude; opencode --model lmstudio/gemma-4-12b-it-qat }' },
+    { id = 'lms-chat-local', label = 'LM Studio (Gemma 4 12B・チャット)', cmd = lms_chat('gemma-4-12b-it-qat') .. ' --dont-fetch-catalog --reasoning off' },
     { id = 'lazygit',    label = 'lazygit',           cmd = 'cd $HOME\\dotfiles; lazygit' },
     { id = 'yazi',       label = 'yazi',              cmd = 'yazi' },
     { id = 'dashboard',  label = 'Todoist',            cmd = '& $HOME\\dotfiles\\wezterm\\todoist.ps1' },
     { id = 'calendar',   label = '📅 カレンダー',        cmd = '& $HOME\\dotfiles\\wezterm\\calendar.ps1' },
-    -- 自作 Hermes（C:\claude\hermes）。ほかの項目と違い、F9 で選んでも選択中のエリアではなく新しいウィンドウで開く（F10 と同じ起動）。2026-12-18 追加
-    { id = 'hermes-hl', label = 'Hermes',             cmd = '' },
+    -- 自作 Hermes（C:\claude\hermes）。2026-12-18 追加。同日、田村さんの指示で F9 ではほかの項目と同じく選択中のエリアで起動する形に変更。別ウィンドウで開くのは F10 だけ
+    { id = 'hermes-hl', label = 'Hermes',             cmd = 'cd C:\\claude\\hermes; powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./hl.ps1' },
     { id = 'shell',      label = 'PowerShell',        cmd = '' },
   }
 else
@@ -125,8 +128,8 @@ else
     { id = 'yazi',       label = 'yazi',              cmd = 'yazi' },
     { id = 'dashboard',  label = 'Todoist',            cmd = 'bash ~/dotfiles/wezterm/todoist.sh' },
     { id = 'calendar',   label = '📅 カレンダー',        cmd = 'bash ~/dotfiles/wezterm/calendar.sh' },
-    -- 自作 Hermes（~/claude/hermes）。ほかの項目と違い、F9 で選んでも選択中のエリアではなく新しいウィンドウで開く（F10 / Cmd+Shift+0 と同じ起動）。2026-12-18 追加
-    { id = 'hermes-hl', label = 'Hermes',             cmd = '' },
+    -- 自作 Hermes（~/claude/hermes）。2026-12-18 追加。同日、田村さんの指示で F9 ではほかの項目と同じく選択中のエリアで起動する形に変更。別ウィンドウで開くのは F10 と Cmd+Shift+0 だけ
+    { id = 'hermes-hl', label = 'Hermes',             cmd = 'cd ~/claude/hermes && ./hl.sh' },
     { id = 'shell',      label = 'Shell',             cmd = '' },
   }
 end
@@ -238,14 +241,18 @@ end
 --   サーバー起動→ワークスペース/ペイン構成→エージェント起動まで行う。
 --   その完了をペイン側で待ってから herdr TUI クライアントを起動する。
 --
---   Windows（herdr-bootstrap.ps1。2026-11-17 再編）: ワークスペースは「デフォルト」1つ、4面だけ。
---   ┌──────────────────────────────┬──────────────────────────┐
---   │ Commander（会社Claude・メイン）│ Codex Work - Main（会社） │
---   ├──────────────────────────────┼──────────────────────────┤
---   │ Claude Work - Extra（会社2本目）│ Utility（個人Claude）     │
---   └──────────────────────────────┴──────────────────────────┘
---     左下の Claude Work - Extra は、Pigeon（pigeon-loop）を都度呼び出すときにも使う。専用の窓口は常駐させない。
---     Grok / Antigravity CLI / 個人Codex は常駐させず、使うときだけ F9 から起動する。
+--   Windows（herdr-bootstrap.ps1。2026-12-02 再編）: ワークスペースは「デフォルト」（4面）と「Remote」（2面）。
+--   デフォルト
+--   ┌──────────────────────────────┬──────────────────────────────┐
+--   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
+--   ├──────────────────────────────┼──────────────────────────────┤
+--   │ Antigravity (manual)          │ Personal - Flex（個人の差し替え枠）│
+--   └──────────────────────────────┴──────────────────────────────┘
+--     左下はペインを用意するだけ。agy はスクリプトから起動しない（AGENTS.md）ため、F9 か手入力で起動する。
+--     右下は既定で個人Claude。F9 で Grok Build / Codex CLI (個人) などに差し替える。
+--   Remote: 左 = RC - Claude Work（会社）/ 右 = RC - Claude Personal（個人）で claude --remote-control を起動する
+--     （会話はペインに表示され、手元とスマホ / claude.ai/code の両方から続けられる）。
+--     2026-12-02 に外したもの: Claude Work - Extra（会社Claude 2本目）。Pigeon / Gorilla はどのペインからでも呼べる。
 --     2026-11-17 に外したもの: Extra / 📮 受付 / 🦍 EXECUTION / 🐦 EXECUTION / 🛠 Work と Loop Inbox Receiver
 --     （🦍ループを外し、Pigeon はループに乗せず pigeon コマンドを都度実行する形にした）。
 --
@@ -464,6 +471,52 @@ config.color_schemes = {
       '#1F1E1D',  -- bright white: 最もコントラスト強い色（アイボリー上で可読）
     },
   },
+  -- ティール専用ライトテーマ（2026-12-17）: 淡いミント紙色 + 青緑。ANSI色は明るい背景で読める濃さにする。
+  ['Teal Light'] = {
+    foreground = '#233331',
+    background = '#F4F8F7',
+    cursor_bg = '#0F766E',
+    cursor_fg = '#F4F8F7',
+    cursor_border = '#0F766E',
+    selection_bg = '#C9EAE5',
+    selection_fg = '#14302D',
+    ansi = {
+      '#233331',  -- black
+      '#B23A3A',  -- red
+      '#2F6F4E',  -- green
+      '#8A6410',  -- yellow: 黄土色（明るい背景でも消えない）
+      '#2B5F8A',  -- blue
+      '#7E4A7C',  -- magenta
+      '#0C756B',  -- cyan: ティール寄り
+      '#5B6E6B',  -- white: 読めるグレー
+    },
+    brights = {
+      '#5F7370',  -- bright black
+      '#A8322F',  -- bright red
+      '#2A6845',  -- bright green
+      '#7A5808',  -- bright yellow
+      '#24557F',  -- bright blue
+      '#743F73',  -- bright magenta
+      '#0A6A61',  -- bright cyan
+      '#14201F',  -- bright white: 最も濃い色
+    },
+    -- 256色指定の黄色も紙色に埋もれない黄土色へ寄せる。
+    indexed = {
+      [178] = '#7A5808', [179] = '#7A5808', [180] = '#7A5808',
+      [184] = '#7A5808', [185] = '#7A5808', [186] = '#7A5808', [187] = '#7A5808',
+      [190] = '#6B6410', [191] = '#6B6410', [192] = '#6B6410', [193] = '#6B6410',
+      [220] = '#7A5808', [221] = '#7A5808', [222] = '#7A5808', [223] = '#7A5808',
+      [226] = '#7A5808', [227] = '#7A5808', [228] = '#7A5808', [229] = '#7A5808',
+    },
+    tab_bar = {
+      background = '#E3EFEC',
+      active_tab = { bg_color = '#F4F8F7', fg_color = '#0F766E', intensity = 'Bold' },
+      inactive_tab = { bg_color = '#E3EFEC', fg_color = '#4F6663' },
+      inactive_tab_hover = { bg_color = '#D5E8E4', fg_color = '#0F766E' },
+      new_tab = { bg_color = '#E3EFEC', fg_color = '#4F6663' },
+      new_tab_hover = { bg_color = '#D5E8E4', fg_color = '#0F766E' },
+    },
+  },
 }
 
 config.color_scheme = is_windows and 'Golden Hour' or 'Tokyo Night'
@@ -488,7 +541,11 @@ config.cursor_blink_rate = 600
 config.cursor_blink_ease_in = 'Constant'
 config.cursor_blink_ease_out = 'Constant'
 config.animation_fps = 10
+config.max_fps = 30  -- 2026-12-08 軽量化: 描画上限を60→30に（見た目は変えない）
 config.automatically_reload_config = true
+-- ~/.wezterm.lua はこのファイルへのシンボリックリンク。WezTerm はリンク側しか監視しないため、
+-- dotfiles 側を編集しても再読み込みされなかった（2026-12-15、配色が古いまま残った件）。実体も監視対象に加える。
+wezterm.add_to_config_reload_watch_list(wezterm.home_dir .. '/dotfiles/wezterm/wezterm.lua')
 -- 2026-06-22: Grok Build の TUI（旧 WezTerm 分割構成の④ペイン）が背景色でセルを塗りつぶし、壁紙が透けなかったため導入。
 -- 現在は Herdr TUI 全体の見た目にも効いている（値の見直しは壁紙の整理時に判断する）。
 -- WezTerm はペイン個別の透過を持たないので、色付きセル背景の不透明度を全体で下げて透かす。
@@ -497,7 +554,7 @@ config.text_background_opacity = is_windows and 0.85 or 1.0
 -- Mac は背後のアプリが混ざらないようにする。
 config.window_background_opacity = 1.0
 config.font = wezterm.font('UDEV Gothic NF')
-config.font_size = 12
+config.font_size = 10.5
 config.initial_cols = 200
 config.initial_rows = 50
 
@@ -687,6 +744,25 @@ local profiles = {
     brightness = nil,
     window_background_opacity = 0.55,  -- スケスケ（HUDが宙に浮く感じ）
   },
+  {
+    id = 'grokbot',
+    label = '🤖 Grok Bot — 専用壁紙 (4K)',
+    color_scheme = 'Tokyo Night',
+    wallpaper = 'grok-bot-4k.png',
+    brightness = 1.0,           -- 壁紙自体が暗いので減光しない
+    window_background_opacity = nil,
+  },
+  -- 2026-12-17: ティール用のライトテーマ。旧 grokbot プロファイルは一覧に残す。
+  {
+    id = 'teal',
+    label = '🩵 ティール — ライト',
+    color_scheme = 'Teal Light',
+    wallpaper = 'teal-light-4k.png',
+    brightness = 1.0,           -- 明るい壁紙なのでそのまま
+    image_opacity = 1.0,
+    fit = 'Cover',              -- ウィンドウ比率に合わせて全体を表示（はみ出し分は切り落とし）
+    window_background_opacity = 1.0,
+  },
 }
 
 -- プロファイルの壁紙パスを解決
@@ -727,7 +803,9 @@ local function apply_profile(win, profile)
     o.background = { {
       source = { File = wp },
       hsb = { brightness = profile.brightness or 0.1 },
-      opacity = 0.9,
+      opacity = profile.image_opacity or 0.9,
+      width = profile.fit,
+      height = profile.fit,
       horizontal_align = 'Center',
       vertical_align = 'Middle',
       repeat_x = 'NoRepeat',
@@ -817,25 +895,31 @@ local brightness_choices = {
 }
 
 -- ランチャー（F9 / Cmd+Shift+9）共通アクション
--- hermes_action（下で定義）を F9 の Hermes 項目から使うため、ここで先に名前だけ用意する。
-local hermes_action
 -- 選択中のエリアのプロセスを終了し、同じ場所で選んだアプリを起動する。
 local launcher_action = act.InputSelector {
   title = '  Launch App (選択中のエリア)',
   choices = launcher_choices,
   action = wezterm.action_callback(function(window, pane, id, label)
     if not id then return end
-    -- 自作 Hermes は選択中のエリアを止めずに、新しいウィンドウで開く
-    if id == 'hermes-hl' then
-      window:perform_action(hermes_action, pane)
-      return
-    end
     pane:send_text('\x03\x03\r')
     local cmd = launcher_cmds[id]
     if cmd and cmd ~= '' then
       pane:send_text(cmd .. '\r')
     end
   end),
+}
+
+-- Hermes（C:\claude\hermes の自作エージェント）: 新しいウィンドウ（タブではない）で開き、依頼を1件ずつ受ける形で起動する。
+-- 2026-12-17 田村さん決定: Windows は F10、Mac は F10 と Cmd+Shift+0。F9 のメニューはそのまま。
+-- 2026-12-18 田村さん依頼: F9 メニューにも Hermes を追加。F9 から選んだときはほかの項目と同じく選択中のエリアで起動し、別ウィンドウで開くのはこのキーだけ。
+-- 終わったあともウィンドウを残す（Windows は -NoExit、Mac はシェルを開く）。起動できなかったときのエラーを読めるようにするため。
+-- キーは hl.ps1 / hl.sh が Doppler から受け取る（このファイルには書かない）。
+local hermes_dir = is_windows and 'C:\\claude\\hermes' or (wezterm.home_dir .. '/claude/hermes')
+local hermes_action = act.SpawnCommandInNewWindow {
+  args = is_windows
+    and { 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', hermes_dir .. '\\hl.ps1' }
+    or { '/bin/bash', '-lc', mac_path_prefix .. '"' .. hermes_dir .. '/hl.sh"; exec "$SHELL" -l' },
+  cwd = hermes_dir,
 }
 
 -- キーバインド
@@ -1053,7 +1137,13 @@ config.keys = {
   -- Cmd+Shift+9 も同じメニューに割り当てる（テーマ系の Mac 代替と同じ方針）。
   { key = 'F9', mods = 'NONE', action = launcher_action },
   { key = '9', mods = 'CMD|SHIFT', action = launcher_action },
+  -- Hermes を新しいウィンドウで開く（上の hermes_action）
+  { key = 'F10', mods = 'NONE', action = hermes_action },
 }
+-- Mac は F10 が OS に取られることがあるので Cmd+Shift+0 でも開く（Windows には割り当てない）
+if not is_windows then
+  table.insert(config.keys, { key = '0', mods = 'CMD|SHIFT', action = hermes_action })
+end
 
 -- ===== AI トークン残量ステータスライン =====
 -- 右側に Claude(個/社) のプラン枠使用率（ccusage 近似）と
@@ -1120,23 +1210,36 @@ wezterm.on('window-config-reloaded', function(window)
   end
 end)
 
-
--- Hermes（~/claude/hermes の自作エージェント）: 新しいウィンドウ（タブではない）で開き、依頼を1件ずつ受ける形で起動する。
--- 2026-12-17 田村さん決定: Windows は F10、Mac は F10 と Cmd+Shift+0。F9 のメニューはそのまま。
--- 2026-12-18 田村さん依頼: F9 メニューにも Hermes を追加（選ぶと F10 と同じく新しいウィンドウで開く）。
--- 終わったあともウィンドウを残す（起動できなかったときのエラーを読めるようにするため）。
--- キーは hl.ps1 / hl.sh が Doppler から受け取る（このファイルには書かない）。
-local hermes_dir = is_windows and 'C:\\claude\\hermes' or (wezterm.home_dir .. '/claude/hermes')
-hermes_action = wezterm.action.SpawnCommandInNewWindow {
-  args = is_windows
-    and { 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-NoExit', '-File', hermes_dir .. '\\hl.ps1' }
-    or { '/bin/bash', '-lc', mac_path_prefix .. '"' .. hermes_dir .. '/hl.sh"; exec "$SHELL" -l' },
-  cwd = hermes_dir,
-}
-config.keys = config.keys or {}
-table.insert(config.keys, { key = 'F10', mods = 'NONE', action = hermes_action })
-if not is_windows then
-  table.insert(config.keys, { key = '0', mods = 'CMD|SHIFT', action = hermes_action })
-end
+-- Grok Bot 専用ウィンドウの壁紙（2026-12-10）
+-- タブ名が "Grok Bot" のタブを含むウィンドウ、または操作中ペインのユーザー変数
+-- WEZTERM_PROFILE=grokbot を検出したら、プロファイル 'grokbot' をそのウィンドウにだけ一度適用する。
+-- apply_profile は set_config_overrides のみ（wallpaper_state は書かない）ので、他のウィンドウには影響しない。
+-- 呼び出し例（ペインに入力せず）: wezterm cli spawn --new-window → wezterm cli set-tab-title --pane-id <id> "Grok Bot"
+-- 後から手動で別プロファイルを選べば、そのウィンドウはそちらが優先される（再適用しない）。
+wezterm.on('update-status', function(window, pane)
+  if not is_windows then return end
+  -- 2026-12-17: 適用先を 'teal' に変更。キー名も変えて、旧壁紙を適用済みのウィンドウにも一度だけ当て直す。
+  local key = 'teal_profile_20261217_' .. tostring(window:window_id())
+  if wezterm.GLOBAL[key] then return end
+  local hit = false
+  local mw = window:mux_window()
+  if mw then
+    for _, tab in ipairs(mw:tabs()) do
+      if tab:get_title() == 'Grok Bot' then hit = true break end
+    end
+  end
+  if not hit and pane then
+    local ok, vars = pcall(function() return pane:get_user_vars() end)
+    if ok and vars and vars.WEZTERM_PROFILE == 'grokbot' then hit = true end
+  end
+  if not hit then return end
+  wezterm.GLOBAL[key] = true
+  for _, p in ipairs(profiles) do
+    if p.id == 'teal' then
+      apply_profile(window, p)
+      return
+    end
+  end
+end)
 
 return config
