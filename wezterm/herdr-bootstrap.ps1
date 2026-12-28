@@ -21,16 +21,17 @@ $workRoot = 'C:\claude'
 
 # ===== 構成（2026-12-02 再編）=====
 # ワークスペースは「デフォルト」1つ、4面。（2026-12-28: 2枚目の「Remote」を廃止）
-# 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Antigravity ④Grok Build
+# 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Grok Build ④Antigravity
 #   ┌──────────────────────────────┬──────────────────────────────┐
 #   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 #   ├──────────────────────────────┼──────────────────────────────┤
-#   │ Antigravity（会社 / Auto）      │ Grok Build                       │
+#   │ Grok Build                      │ Antigravity（会社 / Auto）        │
 #   └──────────────────────────────┴──────────────────────────────┘
-#   - 左下 Antigravity: 2026-12-28 から F9 の「Antigravity CLI (会社 / Auto)」と同じコマンドで自動起動する。
+#   - 左下 Grok Build: 2026-12-28 に旧 Antigravity（手動起動）の位置へ置いた。F9 の「Grok Build」と同じく grok を起動する。
+#   - 右下 Antigravity: 2026-12-28 から F9 の「Antigravity CLI (会社 / Auto)」と同じコマンドで自動起動する。
 #     （現行の C:\claude\AGENTS.md は、スクリプトからの公式 agy の呼び出しを可としている）
-#   - 右下 Grok Build: 2026-12-28 に旧 Personal - Flex（既定は個人Claude Code）を置き換えた。
-#     F9 の「Grok Build」と同じく grok を起動する。何か動いていればブートストラップは触らない。
+#     同日、旧 Personal - Flex（既定は個人Claude Code）を置き換えた。
+#     何か動いていればブートストラップは触らない。
 #   - 2026-12-02 まで左下にあった「Claude Work - Extra」（会社Claude 2本目）は外した。
 #     Pigeon / Gorilla は特定のペインに依存しないので、どのペインからでも呼べる。
 # 2026-12-02 追加: 2枚目のワークスペース「Remote」（左右2面）。Remote Control の待受専用。
@@ -332,17 +333,17 @@ Initialize-PaneGrid $control 4
 Set-PaneLabels $control @(
     'Commander - Claude Work / Opus 5',
     'Codex Work - Main',
-    'Antigravity',
-    'Grok Build'
+    'Grok Build',
+    'Antigravity'
 )
 
 $liveAgentPaneIds = Get-LiveAgentPaneIds
 $userRoot = $env:USERPROFILE
 
 $claudeWork = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Item Env:AGMSG_AGENT commander; Set-Location C:\claude; claude --model opus --name commander"
-# 左下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
+# 右下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
 $agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --mode accept-edits --dangerously-skip-permissions"
-# 右下 Grok Build。F9 の「Grok Build」と同じく grok を起動する。
+# 左下 Grok Build。F9 の「Grok Build」と同じく grok を起動する。
 $grokPane = "Set-Location C:\claude; & $userRoot\.grok\bin\grok.exe"
 # Codex 会社（~/.codex-work）。自動承認フラグ（--approve-for-me）は付けない（常駐枠のため）。
 $codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work"
@@ -350,8 +351,8 @@ $codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $cod
 # 会話用ペイン。何か動いていれば照合せず「使用中」として触らない（-Interactive）。
 Start-AgentIfMissing (Get-PaneByLabel $control 'Commander - Claude Work / Opus 5') $claudeWork 'Commander' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Codex Work - Main') $codexWorkMain 'Codex Work - Main' $liveAgentPaneIds -Interactive
-Start-AgentIfMissing (Get-PaneByLabel $control 'Antigravity') $agyPane 'Antigravity' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Grok Build') $grokPane 'Grok Build' $liveAgentPaneIds -Interactive
+Start-AgentIfMissing (Get-PaneByLabel $control 'Antigravity') $agyPane 'Antigravity' $liveAgentPaneIds -Interactive
 
 # 2026-12-28: 2枚目のワークスペース「Remote」（RC - Claude Work / RC - Claude Personal）は廃止した。
 & $herdrExe workspace focus $control | Out-Null
