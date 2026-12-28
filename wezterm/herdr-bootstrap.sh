@@ -261,24 +261,24 @@ LIVE_PANE_IDS=$(live_agent_pane_ids)
 # Mac のプロファイル対応は Windows と逆:
 #   個人 = 既定の ~/.claude / 会社 = ~/.claude-work
 
-# 上段左 Grok Build。F9 の「Grok Build」と同じく grok を起動する。PATH が古くても動くよう実体パスで呼ぶ。
+# 上段左 Grok Build。自動起動しない。シェル待機。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Grok Build')" \
   'Grok Build' \
-  bash -c "cd $WORK_ROOT && \"$HOME/.grok/bin/grok\""
+  bash -c "cd $WORK_ROOT && echo Grok Build はシェル待機。使うとき: grok; exec bash"
 
-# 上段右 Antigravity。F9 の「Antigravity CLI (Auto)」と同じフラグ。
+# 上段右 Antigravity。クラウド待機（agy --remote-agent）。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Antigravity')" \
   'Antigravity' \
-  bash -c "cd $WORK_ROOT && \"$HOME/.local/bin/agy\" --mode accept-edits --dangerously-skip-permissions"
+  bash -c "cd $WORK_ROOT && \"$HOME/.local/bin/agy\" --remote-agent"
 
-# セッション名・AGMSG_AGENT は Mac 固有の ouchi（Windows の utility とは別物）。
+# 下段左 個人Claude。自動起動しない。シェル待機。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'おうち - Claude Personal')" \
   'おうち' \
-  bash -c "unset NO_COLOR CLAUDE_CONFIG_DIR; export FORCE_COLOR=3 COLORTERM=truecolor AGMSG_AGENT=ouchi; cd $WORK_ROOT && claude --name ouchi"
+  bash -c "cd $WORK_ROOT && echo 個人Claude Code はシェル待機。使うとき: claude; exec bash"
 
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Sol - Codex Personal')" \
   'Sol' \
-  bash -c "export AGMSG_AGENT=codex-sol; cd $WORK_ROOT && $CODEX_ACCOUNT_SCRIPT personal"
+  bash -c "export AGMSG_AGENT=codex-sol; cd $WORK_ROOT && $CODEX_ACCOUNT_SCRIPT personal --cloud"
 
 herdr workspace focus "$CONTROL_WS" >/dev/null 2>&1 || true
 
