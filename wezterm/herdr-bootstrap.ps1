@@ -15,6 +15,14 @@ $ErrorActionPreference = 'Stop'
 # ConvertFrom-Json が「無効なオブジェクト」で失敗する(2026-08-20)。
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+# 全CLIをカラー表示で起動する（Mac版 herdr-bootstrap.sh と同じ扱い）。
+# AIエージェントのシェルなど NO_COLOR=1 / FORCE_COLOR=0 の環境から bootstrap を実行すると、
+# その値が herdr server と各ペインに引き継がれ、Claude Code の Clawd や Antigravity の
+# グラデーションが無色になる（2026-12-28 実測）。サーバー起動前にここで上書きする。
+Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue
+$env:COLORTERM = 'truecolor'
+$env:FORCE_COLOR = '3'
+
 $herdrExe = Join-Path $env:LOCALAPPDATA 'Programs\Herdr\bin\herdr.exe'
 $codexAccountScript = Join-Path $env:USERPROFILE 'dotfiles\wezterm\codex-account.ps1'
 $workRoot = 'C:\claude'
@@ -304,7 +312,9 @@ function Start-AgentIfMissing {
     }
 
     Write-Host "Starting: $DisplayName" -ForegroundColor Cyan
-    & $herdrExe pane run $Pane.pane_id $Command
+    # 既に動いているサーバーが NO_COLOR=1 / FORCE_COLOR=0 を持っていても、ペインのシェル側で色を有効にする。
+    $paneCommand = 'Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue; $env:COLORTERM = ''truecolor''; $env:FORCE_COLOR = ''3''; ' + $Command
+    & $herdrExe pane run $Pane.pane_id $paneCommand
     if ($LASTEXITCODE -ne 0) {
         Skip-Pane "Failed to start: $DisplayName"
     }
