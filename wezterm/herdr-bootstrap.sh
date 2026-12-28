@@ -6,13 +6,13 @@
 # ===== 構成（2026-11-21 再編。Windows 版の 2026-11-17 再編に合わせた）=====
 # 起動時に作るワークスペースは「デフォルト」1つ、4面だけ。
 #   ┌──────────────────────────────┬──────────────────────────┐
-#   │ cursor-agent（クラウド待機）   │ Antigravity（Auto）       │
+#   │ cursor-agent（対話）           │ Antigravity（Auto）       │
 #   ├──────────────────────────────┼──────────────────────────┤
 #   │ おうち（個人Claude）           │ Sol（個人Codex）          │
 #   └──────────────────────────────┴──────────────────────────┘
 #   Mac は自宅用なので、4面の中身は Windows と揃えていない。
 #   2026-12-28 配置変更（田村さん指定）: 上段 = Grok Build / Antigravity、下段 = 個人Claude / 個人Codex。
-#   2026-12-28 変更: 上段左の Grok Build を cursor-agent（Cursor Cloud Agent の個人用 My Machines ワーカー、クラウド待機）にした。
+#   2026-12-28 変更: 上段左の Grok Build を cursor-agent にした。同日、上段左は対話用にし、ワーカー（cursor-agent worker start）は launchd のバックグラウンド常駐に移した。
 #     - 会社Claude（T-SSS）と会社Codex（Codex Work - Main）の常駐はやめた。会社用は F9 から起動する。
 #     - 個人Claude は「おうち」、個人Codex は「Sol」のラベルと起動コマンドをそのまま使う。
 # 2026-11-21 に外したもの（必要になったら dotfiles の git 履歴から戻す）:
@@ -262,10 +262,10 @@ LIVE_PANE_IDS=$(live_agent_pane_ids)
 # Mac のプロファイル対応は Windows と逆:
 #   個人 = 既定の ~/.claude / 会社 = ~/.claude-work
 
-# 上段左 cursor-agent。クラウド待機（cursor-agent worker start）。
+# 上段左 cursor-agent。対話用の cursor-agent を起動する。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'cursor-agent')" \
   'cursor-agent' \
-  "$HOME/dotfiles/wezterm/herdr-cursor-worker.sh"
+  "$HOME/dotfiles/wezterm/herdr-cursor-interactive.sh"
 
 # 上段右 Antigravity。クラウド待機（agy --remote-agent）。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Antigravity')" \

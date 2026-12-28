@@ -31,14 +31,16 @@ $workRoot = 'C:\claude'
 # ワークスペースは「デフォルト」1つ、4面。（2026-12-28: 2枚目の「Remote」を廃止）
 # 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Grok Build ④Antigravity
 # 2026-12-28 変更: 左下の Grok Build を cursor-agent（Cursor Cloud Agent の個人用 My Machines ワーカー）にした。
+# 2026-12-28 変更: 左下の cursor-agent は対話用にした。ワーカー（cursor-agent worker start）は Herdr の外で、
+#   タスクスケジューラのバックグラウンド常駐として動かす。
 #   ┌──────────────────────────────┬──────────────────────────────┐
 #   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 #   ├──────────────────────────────┼──────────────────────────────┤
-#   │ cursor-agent（クラウド待機）    │ Antigravity（会社 / Auto）        │
+#   │ cursor-agent（対話）            │ Antigravity（会社 / Auto）        │
 #   └──────────────────────────────┴──────────────────────────────┘
-#   - 左下 cursor-agent: 2026-12-28 に旧 Grok Build（シェル待機）の位置へ置いた。cursor-agent worker start でクラウド待機する。
+#   - 左下 cursor-agent: 2026-12-28 に旧 Grok Build（シェル待機）の位置へ置いた。対話用の cursor-agent を起動する。
 #     Grok Build は F9 ランチャーから起動する。
-#     cursor-agent worker（start なし）はヘルプを表示して終わるだけなので、start を付ける。
+#     クラウドからの受け口になるワーカーは、タスクスケジューラでバックグラウンド常駐させる。
 #   - 右下 Antigravity: 2026-12-28 から F9 の「Antigravity CLI (会社 / Auto)」と同じコマンドで自動起動する。
 #     （現行の C:\claude\AGENTS.md は、スクリプトからの公式 agy の呼び出しを可としている）
 #     同日、旧 Personal - Flex（既定は個人Claude Code）を置き換えた。
@@ -356,9 +358,9 @@ $userRoot = $env:USERPROFILE
 $claudeWork = "Set-Location C:\claude; Write-Host 会社Claude Code はシェル待機。使うとき: claude"
 # 右下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
 $agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --remote-agent"
-# 左下 cursor-agent。Cursor Cloud Agent の個人用 My Machines ワーカーを C:\claude で起動してクラウド待機する。
+# 左下 cursor-agent。C:\claude で対話用の cursor-agent を起動する。終了してもペインのシェルは残る。
 # PATH が古くても動くよう実体パスで呼ぶ。
-$cursorPane = "Set-Location C:\claude; & $userRoot\AppData\Local\cursor-agent\cursor-agent.ps1 worker start"
+$cursorPane = "Set-Location C:\claude; & $userRoot\AppData\Local\cursor-agent\cursor-agent.ps1"
 # Codex 会社（~/.codex-work）。自動承認フラグ（--approve-for-me）は付けない（常駐枠のため）。
 $codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work --cloud"
 
