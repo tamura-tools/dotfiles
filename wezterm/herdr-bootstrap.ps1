@@ -21,16 +21,16 @@ $workRoot = 'C:\claude'
 
 # ===== 構成（2026-12-02 再編）=====
 # ワークスペースは「デフォルト」1つ、4面。（2026-12-28: 2枚目の「Remote」を廃止）
+# 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Antigravity ④Grok Build
 #   ┌──────────────────────────────┬──────────────────────────────┐
 #   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 #   ├──────────────────────────────┼──────────────────────────────┤
-#   │ Antigravity（手動起動）         │ Personal - Flex（個人の差し替え枠）│
+#   │ Antigravity（会社 / Auto）      │ Grok Build                       │
 #   └──────────────────────────────┴──────────────────────────────┘
-#   - 左下 Antigravity: ペインを用意するだけで agy は自動起動しない。
-#     対話で使うときは洸さんがこのペインで F9 →「Antigravity CLI」を選ぶか、agy を手で打つ
-#     （他AIやスクリプトから未改造の公式 agy -p 等を呼ぶ条件は C:\claude\AGENTS.md 参照。2026-12-08 規約改定反映）。
-#   - 右下 Personal - Flex: 既定は個人Claude Code。F9 で Grok Build / Codex CLI (個人) /
-#     Claude Code に差し替えて使う。何か動いていればブートストラップは触らない。
+#   - 左下 Antigravity: 2026-12-28 から F9 の「Antigravity CLI (会社 / Auto)」と同じコマンドで自動起動する。
+#     （現行の C:\claude\AGENTS.md は、スクリプトからの公式 agy の呼び出しを可としている）
+#   - 右下 Grok Build: 2026-12-28 に旧 Personal - Flex（既定は個人Claude Code）を置き換えた。
+#     F9 の「Grok Build」と同じく grok を起動する。何か動いていればブートストラップは触らない。
 #   - 2026-12-02 まで左下にあった「Claude Work - Extra」（会社Claude 2本目）は外した。
 #     Pigeon / Gorilla は特定のペインに依存しないので、どのペインからでも呼べる。
 # 2026-12-02 追加: 2枚目のワークスペース「Remote」（左右2面）。Remote Control の待受専用。
@@ -332,24 +332,26 @@ Initialize-PaneGrid $control 4
 Set-PaneLabels $control @(
     'Commander - Claude Work / Opus 5',
     'Codex Work - Main',
-    'Antigravity (manual)',
-    'Personal - Flex'
+    'Antigravity',
+    'Grok Build'
 )
 
 $liveAgentPaneIds = Get-LiveAgentPaneIds
 $userRoot = $env:USERPROFILE
 
 $claudeWork = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Item Env:AGMSG_AGENT commander; Set-Location C:\claude; claude --model opus --name commander"
-# 右下 Personal - Flex の既定。Grok / 個人Codex へは F9 で差し替える。
-$claudePersonal = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude-personal; Set-Item Env:AGMSG_AGENT utility; Set-Location C:\claude; claude --name utility"
+# 左下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
+$agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --mode accept-edits --dangerously-skip-permissions"
+# 右下 Grok Build。F9 の「Grok Build」と同じく grok を起動する。
+$grokPane = "Set-Location C:\claude; & $userRoot\.grok\bin\grok.exe"
 # Codex 会社（~/.codex-work）。自動承認フラグ（--approve-for-me）は付けない（常駐枠のため）。
 $codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work"
 
 # 会話用ペイン。何か動いていれば照合せず「使用中」として触らない（-Interactive）。
-# 左下 Antigravity (manual) には何も起動しない（agy はスクリプトから起動しない。AGENTS.md）。
 Start-AgentIfMissing (Get-PaneByLabel $control 'Commander - Claude Work / Opus 5') $claudeWork 'Commander' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Codex Work - Main') $codexWorkMain 'Codex Work - Main' $liveAgentPaneIds -Interactive
-Start-AgentIfMissing (Get-PaneByLabel $control 'Personal - Flex') $claudePersonal 'Personal - Flex' $liveAgentPaneIds -Interactive
+Start-AgentIfMissing (Get-PaneByLabel $control 'Antigravity') $agyPane 'Antigravity' $liveAgentPaneIds -Interactive
+Start-AgentIfMissing (Get-PaneByLabel $control 'Grok Build') $grokPane 'Grok Build' $liveAgentPaneIds -Interactive
 
 # 2026-12-28: 2枚目のワークスペース「Remote」（RC - Claude Work / RC - Claude Personal）は廃止した。
 & $herdrExe workspace focus $control | Out-Null

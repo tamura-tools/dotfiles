@@ -264,10 +264,9 @@ end
 --   ┌──────────────────────────────┬──────────────────────────────┐
 --   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 --   ├──────────────────────────────┼──────────────────────────────┤
---   │ Antigravity (manual)          │ Personal - Flex（個人の差し替え枠）│
+--   │ Antigravity（会社 / Auto）      │ Grok Build                       │
 --   └──────────────────────────────┴──────────────────────────────┘
---     左下はペインを用意するだけ。agy はスクリプトから起動しない（AGENTS.md）ため、F9 か手入力で起動する。
---     右下は既定で個人Claude。F9 で Grok Build / Codex CLI (個人) などに差し替える。
+--     2026-12-28 配置変更: 左下は Antigravity を自動起動、右下は旧 Personal - Flex を Grok Build に置き換え。
 --   Remote: 左 = RC - Claude Work（会社）/ 右 = RC - Claude Personal（個人）で claude --remote-control を起動する
 --     （会話はペインに表示され、手元とスマホ / claude.ai/code の両方から続けられる）。
 --     2026-12-02 に外したもの: Claude Work - Extra（会社Claude 2本目）。Pigeon / Gorilla はどのペインからでも呼べる。
