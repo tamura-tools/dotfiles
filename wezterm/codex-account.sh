@@ -9,6 +9,11 @@
 
 set -euo pipefail
 
+# PATH の補完（2026-12-28）。Mac の Herdr ペインは /bin/bash で、bash の起動ファイルは
+# ~/.npm-global/bin を足さない。PATH に無い状態で呼ばれると最後の exec codex が
+# 「codex: not found」で落ちるため、ここで明示して先頭に足す。
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$PATH"
+
 ACCOUNT="${1:-}"
 shift || true
 

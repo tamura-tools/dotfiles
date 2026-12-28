@@ -109,6 +109,14 @@ if is_windows then
     { id = 'calendar',   label = '📅 カレンダー',        cmd = '& $HOME\\dotfiles\\wezterm\\calendar.ps1' },
     -- 自作 Hermes（C:\claude\hermes）。2026-12-18 追加。同日、田村さんの指示で F9 ではほかの項目と同じく選択中のエリアで起動する形に変更。別ウィンドウで開くのは F10 だけ
     { id = 'hermes-hl', label = 'Hermes',             cmd = 'cd C:\\claude\\hermes; powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./hl.ps1' },
+    -- OVHcloud VPS（ssh vps）。VPS 側の ~/.local/bin/vps-agent が tmux セッションの作成・再接続と
+    -- PATH / CLAUDE_CONFIG_DIR / CODEX_HOME の設定を行う。Windows / Mac で同じコマンドにする。
+    -- new_tab = true: 選択中のエリアを置き換えず、新しいタブで開く（ローカルのAIを止めない・VPS上のシェルへ
+    -- ローカル用コマンドを打ち込まない）。2026-12-28 変更
+    { id = 'vps-claude', label = 'VPS Claude Code', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent claude personal', new_tab = true },
+    { id = 'vps-claude-work', label = 'VPS Claude Code (会社)', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent claude work', new_tab = true },
+    { id = 'vps-codex', label = 'VPS Codex CLI (個人)', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent codex personal', new_tab = true },
+    { id = 'vps-codex-work', label = 'VPS Codex CLI (会社)', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent codex work', new_tab = true },
     { id = 'shell',      label = 'PowerShell',        cmd = '' },
   }
 else
@@ -130,6 +138,14 @@ else
     { id = 'calendar',   label = '📅 カレンダー',        cmd = 'bash ~/dotfiles/wezterm/calendar.sh' },
     -- 自作 Hermes（~/claude/hermes）。2026-12-18 追加。同日、田村さんの指示で F9 ではほかの項目と同じく選択中のエリアで起動する形に変更。別ウィンドウで開くのは F10 と Cmd+Shift+0 だけ
     { id = 'hermes-hl', label = 'Hermes',             cmd = 'cd ~/claude/hermes && ./hl.sh' },
+    -- OVHcloud VPS（ssh vps）。VPS 側の ~/.local/bin/vps-agent が tmux セッションの作成・再接続と
+    -- PATH / CLAUDE_CONFIG_DIR / CODEX_HOME の設定を行う。Windows / Mac で同じコマンドにする。
+    -- new_tab = true: 選択中のエリアを置き換えず、新しいタブで開く（ローカルのAIを止めない・VPS上のシェルへ
+    -- ローカル用コマンドを打ち込まない）。2026-12-28 変更
+    { id = 'vps-claude', label = 'VPS Claude Code', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent claude personal', new_tab = true },
+    { id = 'vps-claude-work', label = 'VPS Claude Code (会社)', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent claude work', new_tab = true },
+    { id = 'vps-codex', label = 'VPS Codex CLI (個人)', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent codex personal', new_tab = true },
+    { id = 'vps-codex-work', label = 'VPS Codex CLI (会社)', cmd = 'ssh -t vps /home/ubuntu/.local/bin/vps-agent codex work', new_tab = true },
     { id = 'shell',      label = 'Shell',             cmd = '' },
   }
 end
@@ -213,8 +229,10 @@ end
 
 -- IDからコマンドを引くテーブル
 local launcher_cmds = {}
+local launcher_new_tab = {}
 for _, app in ipairs(launcher_apps) do
   launcher_cmds[app.id] = app.cmd
+  launcher_new_tab[app.id] = app.new_tab == true
 end
 
 -- 新しいタブでコマンドを起動するアクションを作る（直接キー Ctrl+Shift+G / S から使う。F9 は選択中のエリアで起動）。
@@ -241,7 +259,7 @@ end
 --   サーバー起動→ワークスペース/ペイン構成→エージェント起動まで行う。
 --   その完了をペイン側で待ってから herdr TUI クライアントを起動する。
 --
---   Windows（herdr-bootstrap.ps1。2026-12-02 再編）: ワークスペースは「デフォルト」（4面）と「Remote」（2面）。
+--   Windows（herdr-bootstrap.ps1。2026-12-02 再編、2026-12-28 に「Remote」を廃止）: ワークスペースは「デフォルト」（4面）だけ。
 --   デフォルト
 --   ┌──────────────────────────────┬──────────────────────────────┐
 --   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
@@ -901,6 +919,11 @@ local launcher_action = act.InputSelector {
   choices = launcher_choices,
   action = wezterm.action_callback(function(window, pane, id, label)
     if not id then return end
+    -- new_tab = true の項目（VPS）は新しいタブで開き、選択中のエリアには触れない（2026-12-28）
+    if launcher_new_tab[id] then
+      window:perform_action(spawn_in_new_tab(launcher_cmds[id]), pane)
+      return
+    end
     pane:send_text('\x03\x03\r')
     local cmd = launcher_cmds[id]
     if cmd and cmd ~= '' then
