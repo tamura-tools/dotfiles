@@ -20,7 +20,7 @@ $codexAccountScript = Join-Path $env:USERPROFILE 'dotfiles\wezterm\codex-account
 $workRoot = 'C:\claude'
 
 # ===== 構成（2026-12-02 再編）=====
-# 1枚目のワークスペース「デフォルト」は4面。
+# ワークスペースは「デフォルト」1つ、4面。（2026-12-28: 2枚目の「Remote」を廃止）
 #   ┌──────────────────────────────┬──────────────────────────────┐
 #   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 #   ├──────────────────────────────┼──────────────────────────────┤
@@ -51,8 +51,7 @@ $workRoot = 'C:\claude'
 #   （4面の中身は自宅用で異なる: おうち / Sol / T-SSS / Codex Work - Main）。
 # herdr には並べ替えコマンドが無く、番号は作成順で決まる。
 $workspacePlan = @(
-    'デフォルト',
-    'Remote'
+    'デフォルト'
 )
 $legacyWorkspaceLabels = @{
     'デフォルト' = 'CONTROL / ENTRY'
@@ -70,7 +69,8 @@ $retiredWorkspaceLabels = @(
     'Review Agents',
     '🐦 EXECUTION',
     '🐦 EXECUTION 2',
-    '🛠 Work'
+    '🛠 Work',
+    'Remote'           # 2026-12-28 廃止：リモート用パネル
 )
 
 function Get-HerdrJson {
@@ -351,21 +351,7 @@ Start-AgentIfMissing (Get-PaneByLabel $control 'Commander - Claude Work / Opus 5
 Start-AgentIfMissing (Get-PaneByLabel $control 'Codex Work - Main') $codexWorkMain 'Codex Work - Main' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Personal - Flex') $claudePersonal 'Personal - Flex' $liveAgentPaneIds -Interactive
 
-# Remote: 左 = 会社 / 右 = 個人 の Remote Control 待受。AGMSG_AGENT は付けない（エージェント間連絡の宛先にしない）。
-$remote = $workspaces['Remote']
-Initialize-PaneGrid $remote 2
-Set-PaneLabels $remote @(
-    'RC - Claude Work',
-    'RC - Claude Personal'
-)
-# 2026-12-02: 待受モード（claude remote-control）から、対話セッション＋Remote Control（--remote-control）へ変更。
-# ペインに会話がそのまま表示され、手元とスマホの両方から同じ会話を続けられる。
-# スマホから新しいセッションを増やすことはできない（1ペイン = 1会話）。
-$rcWork = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Location C:\claude; claude --remote-control rc-work"
-$rcPersonal = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude-personal; Set-Location C:\claude; claude --remote-control rc-personal"
-Start-AgentIfMissing (Get-PaneByLabel $remote 'RC - Claude Work') $rcWork 'RC - Claude Work' $liveAgentPaneIds -Interactive
-Start-AgentIfMissing (Get-PaneByLabel $remote 'RC - Claude Personal') $rcPersonal 'RC - Claude Personal' $liveAgentPaneIds -Interactive
-
+# 2026-12-28: 2枚目のワークスペース「Remote」（RC - Claude Work / RC - Claude Personal）は廃止した。
 & $herdrExe workspace focus $control | Out-Null
 
 if ($script:skippedPanes.Count -gt 0) {
