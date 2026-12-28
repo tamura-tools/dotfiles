@@ -6,14 +6,14 @@
 # ===== 構成（2026-11-21 再編。Windows 版の 2026-11-17 再編に合わせた）=====
 # 起動時に作るワークスペースは「デフォルト」1つ、4面だけ。
 #   ┌──────────────────────────────┬──────────────────────────┐
-#   │ おうち（個人Claude）           │ Sol（個人Codex）          │
+#   │ Grok Build                     │ Antigravity（Auto）       │
 #   ├──────────────────────────────┼──────────────────────────┤
-#   │ T-SSS（会社Claude・メイン）    │ Codex Work - Main（会社） │
+#   │ おうち（個人Claude）           │ Sol（個人Codex）          │
 #   └──────────────────────────────┴──────────────────────────┘
-#   Mac は自宅用なので、4面の中身は Windows と揃えていない（2026-11-01 の配置のまま）。
-#     - 上段 = 個人、下段 = 会社（Windows は上段が会社）
-#     - Windows の Utility を「おうち」、Commander を「T-SSS」と呼ぶ
-#     - Windows 左下の「Claude Work - Extra」は置かず、Sol（個人Codex）を常駐させる
+#   Mac は自宅用なので、4面の中身は Windows と揃えていない。
+#   2026-12-28 配置変更（田村さん指定）: 上段 = Grok Build / Antigravity、下段 = 個人Claude / 個人Codex。
+#     - 会社Claude（T-SSS）と会社Codex（Codex Work - Main）の常駐はやめた。会社用は F9 から起動する。
+#     - 個人Claude は「おうち」、個人Codex は「Sol」のラベルと起動コマンドをそのまま使う。
 # 2026-11-21 に外したもの（必要になったら dotfiles の git 履歴から戻す）:
 #   - Extra（Grok / Antigravity CLI / Claude Work - Extra / Codex Work - Extra）と 🛠 Work
 #     … 使うときだけ F9 ランチャーから起動する
@@ -250,35 +250,35 @@ CONTROL_WS=$(resolve_workspace 0 'デフォルト')
 
 # デフォルト: 4面（左上 → 右上 → 左下 → 右下 の順にラベルを付ける）。
 # ラベルは、一方が他方の前方一致にならない名前にする（ペイン名で宛先を探す処理の取り違え防止）。
-# 2026-11-01: Mac は自宅用なので上段 = 個人（おうち / Sol）、下段 = 会社（T-SSS / Codex Work - Main）。
+# 2026-12-28: 上段 = Grok Build / Antigravity、下段 = 個人（おうち / Sol）。
 init_pane_grid "$CONTROL_WS" 4
 apply_pane_labels "$CONTROL_WS" \
-  'おうち - Claude Personal' 'Sol - Codex Personal' \
-  'T-SSS - Claude Work / Opus 5' 'Codex Work - Main'
+  'Grok Build' 'Antigravity' \
+  'おうち - Claude Personal' 'Sol - Codex Personal'
 
 LIVE_PANE_IDS=$(live_agent_pane_ids)
 
 # Mac のプロファイル対応は Windows と逆:
 #   個人 = 既定の ~/.claude / 会社 = ~/.claude-work
-CLAUDE_WORK_DIR="$HOME/.claude-work"
 
-# セッション名・AGMSG_AGENT は Mac 固有の t-sss / ouchi（Windows の commander / utility とは別物）。
-start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'T-SSS - Claude Work / Opus 5')" \
-  'T-SSS' \
-  bash -c "unset NO_COLOR; export FORCE_COLOR=3 COLORTERM=truecolor CLAUDE_CONFIG_DIR=$CLAUDE_WORK_DIR AGMSG_AGENT=t-sss; cd $WORK_ROOT && claude --model opus --name t-sss"
+# 上段左 Grok Build。F9 の「Grok Build」と同じく grok を起動する。PATH が古くても動くよう実体パスで呼ぶ。
+start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Grok Build')" \
+  'Grok Build' \
+  bash -c "cd $WORK_ROOT && \"$HOME/.grok/bin/grok\""
 
-start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Sol - Codex Personal')" \
-  'Sol' \
-  bash -c "export AGMSG_AGENT=codex-sol; cd $WORK_ROOT && $CODEX_ACCOUNT_SCRIPT personal"
+# 上段右 Antigravity。F9 の「Antigravity CLI (Auto)」と同じフラグ。
+start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Antigravity')" \
+  'Antigravity' \
+  bash -c "cd $WORK_ROOT && \"$HOME/.local/bin/agy\" --mode accept-edits --dangerously-skip-permissions"
 
+# セッション名・AGMSG_AGENT は Mac 固有の ouchi（Windows の utility とは別物）。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'おうち - Claude Personal')" \
   'おうち' \
   bash -c "unset NO_COLOR CLAUDE_CONFIG_DIR; export FORCE_COLOR=3 COLORTERM=truecolor AGMSG_AGENT=ouchi; cd $WORK_ROOT && claude --name ouchi"
 
-# AGMSG_AGENT は agmsg 登録済みの `codex`（会社Codex）を使う。
-start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Codex Work - Main')" \
-  'Codex Work - Main' \
-  bash -c "export AGMSG_AGENT=codex; cd $WORK_ROOT && $CODEX_ACCOUNT_SCRIPT work"
+start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Sol - Codex Personal')" \
+  'Sol' \
+  bash -c "export AGMSG_AGENT=codex-sol; cd $WORK_ROOT && $CODEX_ACCOUNT_SCRIPT personal"
 
 herdr workspace focus "$CONTROL_WS" >/dev/null 2>&1 || true
 
