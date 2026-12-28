@@ -264,17 +264,17 @@ LIVE_PANE_IDS=$(live_agent_pane_ids)
 # 上段左 Grok Build。自動起動しない。シェル待機。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Grok Build')" \
   'Grok Build' \
-  bash -c :; cd $WORK_ROOT && echo Grok Build はシェル待機。使うとき: grok; exec bash
+  cd $WORK_ROOT && echo Grok Build はシェル待機。使うとき: grok && exec bash
 
 # 上段右 Antigravity。クラウド待機（agy --remote-agent）。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Antigravity')" \
   'Antigravity' \
-  bash -c :; cd $WORK_ROOT && \"$HOME/.local/bin/agy\" --remote-agent
+  cd $WORK_ROOT && \"$HOME/.local/bin/agy\" --remote-agent
 
 # 下段左 個人Claude。自動起動しない。シェル待機。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'おうち - Claude Personal')" \
   'おうち' \
-  bash -c :; cd $WORK_ROOT && echo 個人Claude Code はシェル待機。使うとき: claude; exec bash
+  cd $WORK_ROOT && echo 個人Claude Code はシェル待機。使うとき: claude && exec bash
 
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Sol - Codex Personal')" \
   'Sol' \
