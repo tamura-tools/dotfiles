@@ -340,13 +340,13 @@ Set-PaneLabels $control @(
 $liveAgentPaneIds = Get-LiveAgentPaneIds
 $userRoot = $env:USERPROFILE
 
-$claudeWork = "Set-Item Env:CLAUDE_CONFIG_DIR $userRoot\.claude; Set-Item Env:AGMSG_AGENT commander; Set-Location C:\claude; claude --model opus --name commander"
+$claudeWork = "Set-Location C:\claude; Write-Host 会社Claude Code はシェル待機。使うとき: claude"
 # 右下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
-$agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --mode accept-edits --dangerously-skip-permissions"
+$agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --remote-agent"
 # 左下 Grok Build。F9 の「Grok Build」と同じく grok を起動する。
-$grokPane = "Set-Location C:\claude; & $userRoot\.grok\bin\grok.exe"
+$grokPane = "Set-Location C:\claude; Write-Host Grok Build はシェル待機。使うとき: grok"
 # Codex 会社（~/.codex-work）。自動承認フラグ（--approve-for-me）は付けない（常駐枠のため）。
-$codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work"
+$codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work --cloud"
 
 # 会話用ペイン。何か動いていれば照合せず「使用中」として触らない（-Interactive）。
 Start-AgentIfMissing (Get-PaneByLabel $control 'Commander - Claude Work / Opus 5') $claudeWork 'Commander' $liveAgentPaneIds -Interactive
