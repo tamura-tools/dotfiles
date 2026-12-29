@@ -29,6 +29,8 @@ $workRoot = 'C:\claude'
 
 # ===== 構成（2026-12-02 再編）=====
 # ワークスペースは「デフォルト」1つ、4面。（2026-12-28: 2枚目の「Remote」を廃止）
+# 2026-12-29 変更: 右下 Antigravity を --remote-agent（会話をクラウドのリモートエージェントで実行し、C:\claude が見えない）から
+#   --remote-control（この PC 上で動かしつつ Web/スマホから遠隔操作できる）に変更。
 # 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Grok Build ④Antigravity
 # 2026-12-28 変更: 左下の Grok Build を cursor-agent（Cursor Cloud Agent の個人用 My Machines ワーカー）にした。
 # 2026-12-28 変更: 左下の cursor-agent は対話用にした。ワーカー（cursor-agent worker start）は Herdr の外で、
@@ -357,7 +359,7 @@ $userRoot = $env:USERPROFILE
 
 $claudeWork = "Set-Location C:\claude; Write-Host 会社Claude Code はシェル待機。使うとき: claude"
 # 右下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
-$agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --remote-agent"
+$agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --remote-control"
 # 左下 cursor-agent。C:\claude で対話用の cursor-agent を起動する。終了してもペインのシェルは残る。
 # PATH が古くても動くよう実体パスで呼ぶ。
 $cursorPane = "Set-Location C:\claude; & $userRoot\AppData\Local\cursor-agent\cursor-agent.ps1"
