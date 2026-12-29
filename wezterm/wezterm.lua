@@ -318,7 +318,8 @@ wezterm.on('gui-startup', function(cmd)
   -- 分割しない。ブートストラップでサーバーが上がるのを待ってから Herdr 本体(TUI)を起動。
   if is_windows then
     -- 前回終了時の client socket が残っていても、今回生成された API socket より新しくなるまで待つ。
-    pane:send_text('$api = "$env:APPDATA/herdr/herdr.sock"; $client = "$env:APPDATA/herdr/herdr-client.sock"; foreach ($i in 1..120) { $s = (& "' .. herdr_exe .. '" status server 2>$null | Out-String); if ($LASTEXITCODE -eq 0 -and $s -match "status: +running" -and (Test-Path $api) -and (Test-Path $client) -and (Get-Item $client).LastWriteTimeUtc -ge (Get-Item $api).LastWriteTimeUtc) { break }; Start-Sleep -Milliseconds 500 }; & "' .. herdr_exe .. '"\r\n')
+    -- 2026-12-29 追加: Herdr の起動を待つ間だけ、深海テーマの挨拶を表示する（deepsea-banner.ps1）。
+    pane:send_text('. "$env:USERPROFILE\\dotfiles\\wezterm\\deepsea-banner.ps1"; $api = "$env:APPDATA/herdr/herdr.sock"; $client = "$env:APPDATA/herdr/herdr-client.sock"; foreach ($i in 1..120) { $s = (& "' .. herdr_exe .. '" status server 2>$null | Out-String); if ($LASTEXITCODE -eq 0 -and $s -match "status: +running" -and (Test-Path $api) -and (Test-Path $client) -and (Get-Item $client).LastWriteTimeUtc -ge (Get-Item $api).LastWriteTimeUtc) { break }; Start-Sleep -Milliseconds 500 }; & "' .. herdr_exe .. '"\r\n')
   else
     pane:send_text('for _ in $(seq 1 120); do "' .. herdr_exe .. '" status server 2>/dev/null | grep -qE "status:[[:space:]]+running" && break; sleep 0.5; done; exec "' .. herdr_exe .. '"\r')
   end
@@ -492,6 +493,45 @@ config.color_schemes = {
       '#1F1E1D',  -- bright white: 最もコントラスト強い色（アイボリー上で可読）
     },
   },
+  -- 2026-12-29 追加: 深海テーマ（デスクトップの深海壁紙・Slack の配色に合わせる）。Windows の既定に使う。
+  ['Deep Sea'] = {
+    foreground = '#CDE7E5',
+    background = '#06171A',
+    cursor_bg = '#3DD6C3',
+    cursor_fg = '#06171A',
+    cursor_border = '#3DD6C3',
+    selection_bg = '#0E4A4F',
+    selection_fg = '#E8FFFC',
+    split = '#1C6B6E',
+    ansi = {
+      '#0A2226',  -- black
+      '#E5534B',  -- red: 通知色
+      '#4FC9A4',  -- green
+      '#D6C27A',  -- yellow
+      '#4FA3C7',  -- blue
+      '#A08CC8',  -- magenta
+      '#3DD6C3',  -- cyan: 明るいティール
+      '#CDE7E5',  -- white
+    },
+    brights = {
+      '#3E6A6C',  -- bright black
+      '#FF7A72',  -- bright red
+      '#7FE3C4',  -- bright green
+      '#EBD99A',  -- bright yellow
+      '#7CC3E3',  -- bright blue
+      '#C0AEE4',  -- bright magenta
+      '#7FF0E0',  -- bright cyan
+      '#F0FFFD',  -- bright white
+    },
+    tab_bar = {
+      background = '#06171A',
+      active_tab = { bg_color = '#0E4A4F', fg_color = '#3DD6C3', intensity = 'Bold' },
+      inactive_tab = { bg_color = '#0A2226', fg_color = '#7FA8A5' },
+      inactive_tab_hover = { bg_color = '#0E4A4F', fg_color = '#CDE7E5' },
+      new_tab = { bg_color = '#0A2226', fg_color = '#7FA8A5' },
+      new_tab_hover = { bg_color = '#0E4A4F', fg_color = '#CDE7E5' },
+    },
+  },
   -- ティール専用ライトテーマ（2026-12-17）: 淡いミント紙色 + 青緑。ANSI色は明るい背景で読める濃さにする。
   ['Teal Light'] = {
     foreground = '#233331',
@@ -540,12 +580,14 @@ config.color_schemes = {
   },
 }
 
-config.color_scheme = is_windows and 'Golden Hour' or 'Tokyo Night'
+-- 2026-12-29 変更: Windows の既定を 'Golden Hour' から深海テーマ 'Deep Sea' にした。Mac は 'Tokyo Night' のまま。
+config.color_scheme = is_windows and 'Deep Sea' or 'Tokyo Night'
 -- ===== 作業場ダーク =====
 -- WezTerm はペイン境界の太さを変更できないため、高コントラストの境界色と
 -- 非アクティブペインの減光を組み合わせて、仕切りを太く見せる。
+-- 2026-12-29 変更: Windows のペイン境界色を深海テーマに合わせて暗いティールにした（以前は '#B6BC9D'）。
 config.colors = {
-  split = is_windows and '#B6BC9D' or '#7AA2F7',
+  split = is_windows and '#1C6B6E' or '#7AA2F7',
   -- Windowsのカーソル色は選択中のスキームに従う（暗色プロファイルでも読める）。
   cursor_bg = not is_windows and '#00F5FF' or nil,
   cursor_fg = not is_windows and '#07111A' or nil,
@@ -641,12 +683,32 @@ end
 if is_windows then
   config.default_prog = { 'powershell.exe' }
   config.default_cwd = 'C:/claude'
-  config.background = { {
-    source = { File = wallpaper_file },
-    hsb = { brightness = 0.22 }, opacity = 1.0,
-    horizontal_align = 'Center', vertical_align = 'Middle',
-    repeat_x = 'NoRepeat', repeat_y = 'NoRepeat',
-  } }
+  -- 2026-12-29 変更: Windows の背景をデスクトップと同じ深海壁紙にし、暗いティールの膜を重ねて文字を読みやすくした。
+  -- 壁紙ファイルが無いときは従来の壁紙に戻す。
+  local deepsea_wp = wezterm.home_dir .. '/Pictures/Wallpapers/deepsea/deepsea_2560x1440.png'
+  local dsf = io.open(deepsea_wp, 'r')
+  if dsf then
+    dsf:close()
+    config.background = {
+      {
+        source = { File = deepsea_wp },
+        hsb = { brightness = 0.55 }, opacity = 1.0,
+        horizontal_align = 'Center', vertical_align = 'Middle',
+        repeat_x = 'NoRepeat', repeat_y = 'NoRepeat',
+      },
+      {
+        source = { Color = '#06171A' },
+        width = '100%', height = '100%', opacity = 0.62,
+      },
+    }
+  else
+    config.background = { {
+      source = { File = wallpaper_file },
+      hsb = { brightness = 0.22 }, opacity = 1.0,
+      horizontal_align = 'Center', vertical_align = 'Middle',
+      repeat_x = 'NoRepeat', repeat_y = 'NoRepeat',
+    } }
+  end
 else
   config.default_cwd = wezterm.home_dir .. '/claude'
   -- 状態ファイルから前回の壁紙を復元（無ければ wallpaper_file がデフォルト）
@@ -862,6 +924,7 @@ local light_themes = {
 
 local color_schemes = {
   -- Dark
+  'Deep Sea',  -- 2026-12-29 追加
   'Golden Hour',
   'Tokyo Night',
   'Tokyo Night Storm',
