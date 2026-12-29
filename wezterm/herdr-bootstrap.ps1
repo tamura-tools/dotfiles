@@ -34,7 +34,8 @@ $workRoot = 'C:\claude'
 # 2026-12-29 配置変更（田村さん指定）: 左下を Antigravity、右下を Grok Build にした。cursor-agent のペインは外した
 #   （ワーカーは引き続きタスクスケジューラのバックグラウンド常駐で動かす）。
 # 2026-12-29 修正: ペインが3枚の状態から4枚目を足すとき、左下をさらに下に割って「左3段＋右1枚」になっていた。
-#   3枚のときは1枚だけの列を割り、すでに「左3段＋右1枚」なら一番下のペインを右の列へ移して 2x2 に戻す。
+#   3枚のときは1枚だけの列を割り、すでに「左3段＋右1枚」なら3段の一番下のペインを閉じて、右の列を下に割って 2x2 に戻す。
+#   （herdr pane move は同じタブ内への移動を受け付けないため、閉じて割り直す）
 # 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Grok Build ④Antigravity
 # 2026-12-28 変更: 左下の Grok Build を cursor-agent（Cursor Cloud Agent の個人用 My Machines ワーカー）にした。
 # 2026-12-28 変更: 左下の cursor-agent は対話用にした。ワーカー（cursor-agent worker start）は Herdr の外で、
@@ -256,16 +257,12 @@ function Get-PaneColumns {
     return @{ Left = $left; Right = $right }
 }
 
-function Move-HerdrPane {
-    param(
-        [string]$PaneId,
-        [string]$TargetPaneId,
-        [ValidateSet('right', 'down')][string]$Direction
-    )
+function Close-HerdrPane {
+    param([string]$PaneId)
 
-    & $herdrExe pane move $PaneId --target-pane $TargetPaneId --split $Direction --no-focus | Out-Null
+    & $herdrExe pane close $PaneId | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "Failed to move pane: $PaneId -> $TargetPaneId ($Direction)"
+        throw "Failed to close pane: $PaneId"
     }
 }
 
@@ -288,16 +285,19 @@ function Initialize-PaneGrid {
         Split-HerdrPane $topRight 'down' | Out-Null
     }
     # 2026-12-29: 4枚そろっていても 2x2 でないことがある（左3段＋右1枚など）。
-    #   片側の列が3段、反対側が1枚なら、3段の一番下のペインを1枚の列の下へ移して 2x2 に戻す。ペインの中身は残る。
+    #   片側の列が3段、反対側が1枚なら、3段の一番下のペインを閉じて1枚の列を下に割り、2x2 に戻す。
+    #   閉じるのは3段の一番下だけ。左3段のときは、そこは元の右下（Antigravity）で、起動し直せる。
     if ($Want -eq 4 -and @(Get-SortedPaneIds $WorkspaceId).Count -eq 4 -and -not (Test-PaneGrid2x2 $WorkspaceId)) {
         $cols = Get-PaneColumns $WorkspaceId
         if ($cols.Left.Count -eq 3 -and $cols.Right.Count -eq 1) {
             Write-Host 'Repairing pane layout: left 3 stacked + right 1 -> 2x2' -ForegroundColor Yellow
-            Move-HerdrPane $cols.Left[-1].pane_id $cols.Right[0].pane_id 'down'
+            Close-HerdrPane $cols.Left[-1].pane_id
+            Split-HerdrPane $cols.Right[0].pane_id 'down' | Out-Null
         }
         elseif ($cols.Right.Count -eq 3 -and $cols.Left.Count -eq 1) {
             Write-Host 'Repairing pane layout: left 1 + right 3 stacked -> 2x2' -ForegroundColor Yellow
-            Move-HerdrPane $cols.Right[-1].pane_id $cols.Left[0].pane_id 'down'
+            Close-HerdrPane $cols.Right[-1].pane_id
+            Split-HerdrPane $cols.Left[0].pane_id 'down' | Out-Null
         }
         else {
             Write-Warning 'Pane layout is not 2x2 and could not be repaired automatically.'
