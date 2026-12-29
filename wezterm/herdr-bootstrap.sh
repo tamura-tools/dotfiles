@@ -267,7 +267,7 @@ start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'cursor-agent')" \
   'cursor-agent' \
   "$HOME/dotfiles/wezterm/herdr-cursor-interactive.sh"
 
-# 上段右 Antigravity。クラウド待機（agy --remote-agent）。
+# 上段右 Antigravity。この Mac 上で動かし遠隔操作可（agy --remote-control、2026-12-29 変更）。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Antigravity')" \
   'Antigravity' \
   "$HOME/dotfiles/wezterm/herdr-agy-remote.sh"
