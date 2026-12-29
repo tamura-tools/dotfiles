@@ -264,10 +264,11 @@ end
 --   ┌──────────────────────────────┬──────────────────────────────┐
 --   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 --   ├──────────────────────────────┼──────────────────────────────┤
---   │ cursor-agent（対話）            │ Antigravity（会社 / Auto）        │
+--   │ Antigravity（--remote-control） │ Grok Build                      │
 --   └──────────────────────────────┴──────────────────────────────┘
 --     2026-12-28 配置変更: 左下は Grok Build、右下は Antigravity を自動起動（旧 Personal - Flex を置き換え）。
 --     同日、左下の Grok Build を cursor-agent に変更。その後、左下は対話用の cursor-agent にし、ワーカーはバックグラウンド常駐に移した。
+--     2026-12-29 配置変更: 左下は Antigravity、右下は Grok Build。cursor-agent のペインは外し、ワーカーはバックグラウンド常駐のまま。
 --   Remote: 左 = RC - Claude Work（会社）/ 右 = RC - Claude Personal（個人）で claude --remote-control を起動する
 --     （会話はペインに表示され、手元とスマホ / claude.ai/code の両方から続けられる）。
 --     2026-12-02 に外したもの: Claude Work - Extra（会社Claude 2本目）。Pigeon / Gorilla はどのペインからでも呼べる。
@@ -276,13 +277,14 @@ end
 --
 --   Mac（herdr-bootstrap.sh。2026-11-21 再編）: Windows と同じく「デフォルト」1つ、4面だけ。
 --   ┌──────────────────────────────┬──────────────────────────┐
---   │ cursor-agent（対話）           │ Antigravity（Auto）       │
+--   │ Antigravity（--remote-control） │ Grok Build               │
 --   ├──────────────────────────────┼──────────────────────────┤
 --   │ おうち（個人Claude）           │ Sol（個人Codex）          │
 --   └──────────────────────────────┴──────────────────────────┘
 --     Mac は自宅用なので4面の中身は Windows と揃えていない。
 --     2026-12-28 配置変更: 上段 = Grok Build / Antigravity、下段 = 個人Claude（おうち）/ 個人Codex（Sol）。
 --     同日、上段左の Grok Build を cursor-agent に変更。その後、上段左は対話用の cursor-agent にし、ワーカーはバックグラウンド常駐に移した。
+--     2026-12-29 配置変更: 上段左は Antigravity、上段右は Grok Build。cursor-agent のペインは外し、ワーカーはバックグラウンド常駐のまま。
 --     2026-11-21 に外したもの: Extra / 📮 受付 / 🦍 EXECUTION / 🐦 EXECUTION / 🛠 Work。
 --     （2026-12-28 より前は、Grok / Antigravity CLI は使うときだけ F9 から起動していた）
 --

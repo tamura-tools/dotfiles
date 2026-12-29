@@ -6,13 +6,15 @@
 # ===== 構成（2026-11-21 再編。Windows 版の 2026-11-17 再編に合わせた）=====
 # 起動時に作るワークスペースは「デフォルト」1つ、4面だけ。
 #   ┌──────────────────────────────┬──────────────────────────┐
-#   │ cursor-agent（対話）           │ Antigravity（Auto）       │
+#   │ Antigravity（--remote-control） │ Grok Build               │
 #   ├──────────────────────────────┼──────────────────────────┤
 #   │ おうち（個人Claude）           │ Sol（個人Codex）          │
 #   └──────────────────────────────┴──────────────────────────┘
 #   Mac は自宅用なので、4面の中身は Windows と揃えていない。
 #   2026-12-28 配置変更（田村さん指定）: 上段 = Grok Build / Antigravity、下段 = 個人Claude / 個人Codex。
 #   2026-12-28 変更: 上段左の Grok Build を cursor-agent にした。同日、上段左は対話用にし、ワーカー（cursor-agent worker start）は launchd のバックグラウンド常駐に移した。
+#   2026-12-29 配置変更（田村さん指定）: 上段左を Antigravity、上段右を Grok Build にした。cursor-agent のペインは外した
+#     （ワーカーは引き続き launchd のバックグラウンド常駐で動かす）。
 #     - 会社Claude（T-SSS）と会社Codex（Codex Work - Main）の常駐はやめた。会社用は F9 から起動する。
 #     - 個人Claude は「おうち」、個人Codex は「Sol」のラベルと起動コマンドをそのまま使う。
 # 2026-11-21 に外したもの（必要になったら dotfiles の git 履歴から戻す）:
@@ -254,7 +256,7 @@ CONTROL_WS=$(resolve_workspace 0 'デフォルト')
 # 2026-12-28: 上段 = Grok Build / Antigravity、下段 = 個人（おうち / Sol）。
 init_pane_grid "$CONTROL_WS" 4
 apply_pane_labels "$CONTROL_WS" \
-  'cursor-agent' 'Antigravity' \
+  'Antigravity' 'Grok Build' \
   'おうち - Claude Personal' 'Sol - Codex Personal'
 
 LIVE_PANE_IDS=$(live_agent_pane_ids)
@@ -262,15 +264,16 @@ LIVE_PANE_IDS=$(live_agent_pane_ids)
 # Mac のプロファイル対応は Windows と逆:
 #   個人 = 既定の ~/.claude / 会社 = ~/.claude-work
 
-# 上段左 cursor-agent。対話用の cursor-agent を起動する。
-start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'cursor-agent')" \
-  'cursor-agent' \
-  "$HOME/dotfiles/wezterm/herdr-cursor-interactive.sh"
-
-# 上段右 Antigravity。この Mac 上で動かし遠隔操作可（agy --remote-control、2026-12-29 変更）。
+# 上段左 Antigravity。この Mac 上で動かし遠隔操作可（agy --remote-control、2026-12-29 変更）。
+# 2026-12-29: 上段左の cursor-agent（対話）はペインから外した。ワーカーは launchd のバックグラウンド常駐のまま。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Antigravity')" \
   'Antigravity' \
   "$HOME/dotfiles/wezterm/herdr-agy-remote.sh"
+
+# 上段右 Grok Build。F9 の「Grok Build」と同じく ~/claude で grok を起動する。終了してもシェルを残す（2026-12-29）。
+start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'Grok Build')" \
+  'Grok Build' \
+  "$HOME/dotfiles/wezterm/herdr-grok.sh"
 
 # 下段左 個人Claude。自動起動しない。シェル待機。
 start_agent_if_missing "$(pane_id_by_label "$CONTROL_WS" 'おうち - Claude Personal')" \

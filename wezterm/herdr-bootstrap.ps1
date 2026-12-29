@@ -31,6 +31,10 @@ $workRoot = 'C:\claude'
 # ワークスペースは「デフォルト」1つ、4面。（2026-12-28: 2枚目の「Remote」を廃止）
 # 2026-12-29 変更: 右下 Antigravity を --remote-agent（会話をクラウドのリモートエージェントで実行し、C:\claude が見えない）から
 #   --remote-control（この PC 上で動かしつつ Web/スマホから遠隔操作できる）に変更。
+# 2026-12-29 配置変更（田村さん指定）: 左下を Antigravity、右下を Grok Build にした。cursor-agent のペインは外した
+#   （ワーカーは引き続きタスクスケジューラのバックグラウンド常駐で動かす）。
+# 2026-12-29 修正: ペインが3枚の状態から4枚目を足すとき、左下をさらに下に割って「左3段＋右1枚」になっていた。
+#   3枚のときは1枚だけの列を割り、すでに「左3段＋右1枚」なら一番下のペインを右の列へ移して 2x2 に戻す。
 # 2026-12-28 配置変更（田村さん指定）: ①会社Claude Code ②会社Codex ③Grok Build ④Antigravity
 # 2026-12-28 変更: 左下の Grok Build を cursor-agent（Cursor Cloud Agent の個人用 My Machines ワーカー）にした。
 # 2026-12-28 変更: 左下の cursor-agent は対話用にした。ワーカー（cursor-agent worker start）は Herdr の外で、
@@ -38,12 +42,12 @@ $workRoot = 'C:\claude'
 #   ┌──────────────────────────────┬──────────────────────────────┐
 #   │ Commander（会社Claude）         │ Codex Work - Main（会社Codex）  │
 #   ├──────────────────────────────┼──────────────────────────────┤
-#   │ cursor-agent（対話）            │ Antigravity（会社 / Auto）        │
+#   │ Antigravity（--remote-control） │ Grok Build                      │
 #   └──────────────────────────────┴──────────────────────────────┘
-#   - 左下 cursor-agent: 2026-12-28 に旧 Grok Build（シェル待機）の位置へ置いた。対話用の cursor-agent を起動する。
-#     Grok Build は F9 ランチャーから起動する。
-#     クラウドからの受け口になるワーカーは、タスクスケジューラでバックグラウンド常駐させる。
-#   - 右下 Antigravity: 2026-12-28 から F9 の「Antigravity CLI (会社 / Auto)」と同じコマンドで自動起動する。
+#   - 左下 Antigravity: 2026-12-29 に cursor-agent（対話）の位置へ移した。C:\claude で agy --remote-control を起動する。
+#     cursor-agent のペインは外した。クラウドからの受け口になるワーカーは、引き続きタスクスケジューラでバックグラウンド常駐させる。
+#   - 右下 Grok Build: 2026-12-29 に Antigravity の位置へ置いた。F9 の「Grok Build」と同じく C:\claude で grok を起動する。
+#   - 旧 右下 Antigravity: 2026-12-28 から F9 の「Antigravity CLI (会社 / Auto)」と同じコマンドで自動起動していた。
 #     （現行の C:\claude\AGENTS.md は、スクリプトからの公式 agy の呼び出しを可としている）
 #     同日、旧 Personal - Flex（既定は個人Claude Code）を置き換えた。
 #     何か動いていればブートストラップは触らない。
@@ -213,7 +217,59 @@ function Split-HerdrPane {
     return $response.result.pane.pane_id
 }
 
-# 目標枚数までペインを用意する。既に足りていれば何もしない（冪等）。
+# ペインの座標（herdr pane layout）を返す。
+function Get-PaneRects {
+    param([string]$WorkspaceId)
+
+    $response = Get-HerdrJson @('pane', 'list', '--workspace', $WorkspaceId)
+    $first = @($response.result.panes)[0].pane_id
+    $layout = Get-HerdrJson @('pane', 'layout', '--pane', $first)
+    return @($layout.result.layout.panes)
+}
+
+# 4枚が 2x2（左右2列、各列に上下2枚）になっているか。
+function Test-PaneGrid2x2 {
+    param([string]$WorkspaceId)
+
+    $panes = @(Get-PaneRects $WorkspaceId)
+    if ($panes.Count -ne 4) { return $false }
+    $xs = @($panes | ForEach-Object { [int]$_.rect.x } | Sort-Object -Unique)
+    $ys = @($panes | ForEach-Object { [int]$_.rect.y } | Sort-Object -Unique)
+    if ($xs.Count -ne 2 -or $ys.Count -ne 2) { return $false }
+    foreach ($x in $xs) {
+        if (@($panes | Where-Object { [int]$_.rect.x -eq $x }).Count -ne 2) { return $false }
+    }
+    return $true
+}
+
+# 左右の列に分ける。戻り値は @{ Left = 上から順; Right = 上から順 }。1列しかなければ Right は空。
+function Get-PaneColumns {
+    param([string]$WorkspaceId)
+
+    $panes = @(Get-PaneRects $WorkspaceId)
+    $xs = @($panes | ForEach-Object { [int]$_.rect.x } | Sort-Object -Unique)
+    $left = @($panes | Where-Object { [int]$_.rect.x -eq $xs[0] } | Sort-Object { [int]$_.rect.y })
+    $right = @()
+    if ($xs.Count -ge 2) {
+        $right = @($panes | Where-Object { [int]$_.rect.x -ne $xs[0] } | Sort-Object { [int]$_.rect.y })
+    }
+    return @{ Left = $left; Right = $right }
+}
+
+function Move-HerdrPane {
+    param(
+        [string]$PaneId,
+        [string]$TargetPaneId,
+        [ValidateSet('right', 'down')][string]$Direction
+    )
+
+    & $herdrExe pane move $PaneId --target-pane $TargetPaneId --split $Direction --no-focus | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to move pane: $PaneId -> $TargetPaneId ($Direction)"
+    }
+}
+
+# 目標枚数までペインを用意する。既に 2x2 なら何もしない（冪等）。
 function Initialize-PaneGrid {
     param(
         [string]$WorkspaceId,
@@ -231,10 +287,48 @@ function Initialize-PaneGrid {
         Split-HerdrPane $topLeft 'down' | Out-Null
         Split-HerdrPane $topRight 'down' | Out-Null
     }
-    # 不足分は最後のペインを下に割って埋める
+    # 2026-12-29: 4枚そろっていても 2x2 でないことがある（左3段＋右1枚など）。
+    #   片側の列が3段、反対側が1枚なら、3段の一番下のペインを1枚の列の下へ移して 2x2 に戻す。ペインの中身は残る。
+    if ($Want -eq 4 -and @(Get-SortedPaneIds $WorkspaceId).Count -eq 4 -and -not (Test-PaneGrid2x2 $WorkspaceId)) {
+        $cols = Get-PaneColumns $WorkspaceId
+        if ($cols.Left.Count -eq 3 -and $cols.Right.Count -eq 1) {
+            Write-Host 'Repairing pane layout: left 3 stacked + right 1 -> 2x2' -ForegroundColor Yellow
+            Move-HerdrPane $cols.Left[-1].pane_id $cols.Right[0].pane_id 'down'
+        }
+        elseif ($cols.Right.Count -eq 3 -and $cols.Left.Count -eq 1) {
+            Write-Host 'Repairing pane layout: left 1 + right 3 stacked -> 2x2' -ForegroundColor Yellow
+            Move-HerdrPane $cols.Right[-1].pane_id $cols.Left[0].pane_id 'down'
+        }
+        else {
+            Write-Warning 'Pane layout is not 2x2 and could not be repaired automatically.'
+        }
+    }
+    # 不足分を埋める。2026-12-29: 3枚で左右2列なら、1枚だけの列を下に割る（以前は位置順で最後のペインを
+    #   下に割っていたため、左2枚＋右1枚のときに左下が割れて左3段＋右1枚になった）。
     while ((Get-SortedPaneIds $WorkspaceId).Count -lt $Want) {
-        $last = @(Get-SortedPaneIds $WorkspaceId)[-1]
-        Split-HerdrPane $last 'down' | Out-Null
+        $target = $null
+        $direction = 'down'
+        if ($Want -eq 4) {
+            $cols = Get-PaneColumns $WorkspaceId
+            if ($cols.Right.Count -eq 0) {
+                # 1列に縦積みなら、いちばん上を右に割って2列にする
+                $target = $cols.Left[0].pane_id
+                $direction = 'right'
+            }
+            elseif ($cols.Right.Count -eq 1 -and $cols.Left.Count -ge 2) {
+                $target = $cols.Right[0].pane_id
+            }
+            elseif ($cols.Left.Count -eq 1 -and $cols.Right.Count -ge 2) {
+                $target = $cols.Left[0].pane_id
+            }
+            elseif ($cols.Left.Count -eq 1 -and $cols.Right.Count -eq 1) {
+                $target = $cols.Left[0].pane_id
+            }
+        }
+        if (-not $target) {
+            $target = @(Get-SortedPaneIds $WorkspaceId)[-1]
+        }
+        Split-HerdrPane $target $direction | Out-Null
     }
 }
 
@@ -350,27 +444,28 @@ Initialize-PaneGrid $control 4
 Set-PaneLabels $control @(
     'Commander - Claude Work / Opus 5',
     'Codex Work - Main',
-    'cursor-agent',
-    'Antigravity'
+    'Antigravity',
+    'Grok Build'
 )
 
 $liveAgentPaneIds = Get-LiveAgentPaneIds
 $userRoot = $env:USERPROFILE
 
 $claudeWork = "Set-Location C:\claude; Write-Host 会社Claude Code はシェル待機。使うとき: claude"
-# 右下 Antigravity。F9 の「Antigravity CLI (会社 / Auto)」と同じフラグ。PATH が古くても動くよう実体パスで呼ぶ。
+# 左下 Antigravity。この PC 上で動かしつつ Web/スマホから遠隔操作できる（--remote-control）。PATH が古くても動くよう実体パスで呼ぶ。
 $agyPane = "Set-Location C:\claude; & $userRoot\AppData\Local\agy\bin\agy.exe --remote-control"
-# 左下 cursor-agent。C:\claude で対話用の cursor-agent を起動する。終了してもペインのシェルは残る。
+# 右下 Grok Build。F9 の「Grok Build」と同じく C:\claude で grok を起動する。終了してもペインのシェルは残る。
 # PATH が古くても動くよう実体パスで呼ぶ。
-$cursorPane = "Set-Location C:\claude; & $userRoot\AppData\Local\cursor-agent\cursor-agent.ps1"
+# 2026-12-29: 左下の cursor-agent（対話）はペインから外した。ワーカーはタスクスケジューラのバックグラウンド常駐のまま。
+$grokPane = "Set-Location C:\claude; & $userRoot\.grok\bin\grok.exe"
 # Codex 会社（~/.codex-work）。自動承認フラグ（--approve-for-me）は付けない（常駐枠のため）。
 $codexWorkMain = "Set-Item Env:AGMSG_AGENT codex; Set-Location C:\claude; & $codexAccountScript -Account work --cloud"
 
 # 会話用ペイン。何か動いていれば照合せず「使用中」として触らない（-Interactive）。
 Start-AgentIfMissing (Get-PaneByLabel $control 'Commander - Claude Work / Opus 5') $claudeWork 'Commander' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Codex Work - Main') $codexWorkMain 'Codex Work - Main' $liveAgentPaneIds -Interactive
-Start-AgentIfMissing (Get-PaneByLabel $control 'cursor-agent') $cursorPane 'cursor-agent' $liveAgentPaneIds -Interactive
 Start-AgentIfMissing (Get-PaneByLabel $control 'Antigravity') $agyPane 'Antigravity' $liveAgentPaneIds -Interactive
+Start-AgentIfMissing (Get-PaneByLabel $control 'Grok Build') $grokPane 'Grok Build' $liveAgentPaneIds -Interactive
 
 # 2026-12-28: 2枚目のワークスペース「Remote」（RC - Claude Work / RC - Claude Personal）は廃止した。
 & $herdrExe workspace focus $control | Out-Null
