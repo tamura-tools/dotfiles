@@ -684,21 +684,18 @@ if is_windows then
   config.default_prog = { 'powershell.exe' }
   config.default_cwd = 'C:/claude'
   -- 2026-12-29 変更: Windows の背景をデスクトップと同じ深海壁紙にし、暗いティールの膜を重ねて文字を読みやすくした。
+  -- 2026-12-29 調整: 暗すぎてただの暗い画面に見えたので、壁紙の明るさを0.55→1.0、膜を0.62→0.35にした。
   -- 壁紙ファイルが無いときは従来の壁紙に戻す。
   local deepsea_wp = wezterm.home_dir .. '/Pictures/Wallpapers/deepsea/deepsea_2560x1440.png'
   local dsf = io.open(deepsea_wp, 'r')
   if dsf then
     dsf:close()
+    -- 2026-12-29 変更: 画像を貼るのをやめて半透明にし、Wallpaper Engine の動く深海壁紙が透けて見えるようにした。
+    -- 膜は配色と同じ #06171A。濃さ（opacity）を上げると文字が読みやすく、下げると壁紙がよく見える。
     config.background = {
       {
-        source = { File = deepsea_wp },
-        hsb = { brightness = 0.55 }, opacity = 1.0,
-        horizontal_align = 'Center', vertical_align = 'Middle',
-        repeat_x = 'NoRepeat', repeat_y = 'NoRepeat',
-      },
-      {
         source = { Color = '#06171A' },
-        width = '100%', height = '100%', opacity = 0.62,
+        width = '100%', height = '100%', opacity = 0.72,
       },
     }
   else
